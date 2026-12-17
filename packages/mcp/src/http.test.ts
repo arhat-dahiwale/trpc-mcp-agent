@@ -4,8 +4,7 @@
  * HTTP client against a node:http server that adapts to the fetch handler.
  */
 
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createServer, type Server as NodeServer } from "node:http";
 import { describe, expect, it, afterAll } from "vitest";
 import { createHttpHandler } from "./http.js";

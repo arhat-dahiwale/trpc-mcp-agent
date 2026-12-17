@@ -1,4 +1,4 @@
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import type { TransportInfo } from "@trpc-mcp/core";
 import type { AnyRouter } from "@trpc/server";
 import type { McpServerOptions, TrpcMcpServer } from "./types.js";

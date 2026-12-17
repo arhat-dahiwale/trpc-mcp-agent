@@ -13,7 +13,7 @@ export const HERO_HEADLINE = "Expose your tRPC router as an MCP server and AI SD
 export const HERO_TAGLINE =
   "Write your API once with tRPC and Zod. Claude, Cursor, or any agent calls it safely — your middleware, auth, and validation run unchanged.";
 
-export const INSTALL_COMMAND = "pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/sdk";
+export const INSTALL_COMMAND = "pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/server";
 
 export const ROUTER_SNIPPET = `// router.ts
 import { initTRPC } from "@trpc/server";

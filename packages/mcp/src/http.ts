@@ -1,4 +1,4 @@
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
 import type { AnyRouter } from "@trpc/server";
 import type { McpServerOptions } from "./types.js";
 import { createMcpServer } from "./server.js";

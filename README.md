@@ -15,7 +15,7 @@ Write your API once with tRPC and Zod. Let Claude, Cursor, or any agent call it 
 ## Quickstart
 
 ```bash
-pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/sdk
+pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/server
 ```
 
 ```ts

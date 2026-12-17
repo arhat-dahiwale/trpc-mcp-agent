@@ -1,5 +1,4 @@
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Server, type Tool } from "@modelcontextprotocol/server";
 import {
   createToolRegistry,
   type ToolCallResult,
@@ -13,25 +12,16 @@ import type { McpServerOptions, TrpcMcpServer } from "./types.js";
  * Map a registry definition to an MCP tool descriptor.
  * Annotations carry the hints derived from the procedure type and meta.
  */
-function toMcpTool(def: ToolDefinition): {
-  name: string;
-  title?: string;
-  description: string;
-  inputSchema: ToolDefinition["inputSchema"];
-  outputSchema?: ToolDefinition["outputSchema"];
-  annotations: {
-    readOnlyHint: boolean;
-    destructiveHint: boolean;
-    idempotentHint: boolean;
-    openWorldHint?: boolean;
-  };
-} {
+function toMcpTool(def: ToolDefinition): Tool {
   return {
     name: def.name,
     ...(def.title !== undefined ? { title: def.title } : {}),
     description: def.description,
-    inputSchema: def.inputSchema,
-    ...(def.outputSchema !== undefined ? { outputSchema: def.outputSchema } : {}),
+    // Our JsonSchema is plain JSON; the SDK types schemas as recursive JSON values.
+    inputSchema: def.inputSchema as Tool["inputSchema"],
+    ...(def.outputSchema !== undefined
+      ? { outputSchema: def.outputSchema as Tool["outputSchema"] }
+      : {}),
     annotations: {
       readOnlyHint: def.annotations.readOnlyHint === true,
       destructiveHint: def.annotations.destructiveHint === true,
@@ -86,7 +76,7 @@ function toCallToolResult(
  * The context is built once per connection via `options.createContext`
  * (build a fresh server per HTTP request for per-request contexts).
  *
- * Verified against @modelcontextprotocol/sdk 1.32.2:
+ * Verified against @modelcontextprotocol/server 2.5.0:
  * - the low-level `Server` handles `initialize` and links
  *   `notifications/cancelled` to the handler's `extra.signal`;
  * - progress notifications flow when the client supplies a progress token.
@@ -120,13 +110,13 @@ export function createMcpServer<TRouter extends AnyRouter, Ctx>(
     return ctxPromise;
   }
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => {
+  server.setRequestHandler("tools/list", async () => {
     const currentCtx = await getContext();
     const tools = await registry.list(currentCtx);
     return { tools: tools.map(toMcpTool) };
   });
 
-  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
+  server.setRequestHandler("tools/call", async (request, ctx) => {
     const currentCtx = await getContext();
     const name = request.params.name;
     const input = request.params.arguments ?? {};
@@ -138,14 +128,14 @@ export function createMcpServer<TRouter extends AnyRouter, Ctx>(
       .some((d) => d.name === name && d.outputSchema !== undefined);
 
     const result = await registry.call(name, input, currentCtx, {
-      // Client cancellation surfaces here: the SDK aborts extra.signal.
-      signal: extra.signal,
+      // Client cancellation surfaces here: the SDK aborts ctx.mcpReq.signal.
+      signal: ctx.mcpReq.signal,
       transport: transportInfo.transport,
       ...(progressToken !== undefined
         ? {
             onProgress: (event: { progress: number; total?: number; message?: string }) => {
-              void extra
-                .sendNotification({
+              void ctx.mcpReq
+                .notify({
                   method: "notifications/progress",
                   params: {
                     progressToken,
