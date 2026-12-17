@@ -397,3 +397,68 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 **Verification (final, on merged main):** full suite + zod matrix re-run after merge (see "Verification" below in this block once complete; recorded honestly).
 
 **Status:** Parts 1-3 completed. Definition-of-done checklist satisfied except the post-merge suite run recorded below.
+---
+## Session 4: 2026-12-17 | Kiro | Phase T0 (DURABLE_TASKS.md: audit and design)
+**Goal:** Audit the repo and design durable tasks. No code, dependency or existing-doc changes.
+**Context read:** AGENTS.md, README.md, PRD.md, ARCHITECTURE.md, API.md, DATA.md, PHASES.md, DURABLE_TASKS.md, LOGS.md (header, Sessions 1-3 ends), `packages/{core,mcp,ai-sdk}/src` (registry, types, errors, server, http, stdio, to-ai-sdk-tools, index), `examples/{bullmq-jobs,http-hono,http-express}`, `.github/workflows/ci.yml`, `turbo.json`, `pnpm-workspace.yaml`, package manifests.
+**Work done:**
+- Ran typecheck, lint (+ prettier), test, build and check:publish uncached (`pnpm exec turbo run <task> --force`). All pass: typecheck 15/15, lint 12/12 + prettier clean, test 11/11 tasks (128 tests), build 5/5, check:publish 9/9.
+- Compared Phases 0-6 ticks with code. 18 items listed in T0_REPORT.md section 2 (e.g. ai-sdk context is per toolset not per call; `longRunning` has no effect; Express example test not wired into `pnpm test`; `mcpProcedure`/`callTool` missing from API.md).
+- Documented how progress, cancellation, timeouts, context creation and policy work, with file paths and the gaps that matter for tasks (T0_REPORT.md section 3).
+- Read the Tasks extension spec 2026-07-28 and checked SDK support (section 4). Listed v1 to v2 breakage (section 5). Proposed `TaskStore`, `TaskExecutor`, worker context rebuild, and listed problems in DURABLE_TASKS.md (section 6). Decisions needed: section 7.
+**Files changed:**
+- `T0_REPORT.md`: new. Findings and design proposal.
+- `LOGS.md`: this entry.
+**Dependencies added/removed:** none.
+**Verification:**
+- Commands above, all exit 0. Also ran `vitest run` in `examples/http-express` by hand: 1/1 pass.
+- Two of the three bullmq-jobs tests do nothing here: Redis is not reachable at 127.0.0.1:6399 (TCP test false, `REDIS_URL` unset), so they early-return and count as passed.
+- External sources checked 2026-12-17, none from memory: ext-tasks spec `specification/2026-07-28/tasks.md` (read in full), modelcontextprotocol.io Tasks overview, npm registry for `@modelcontextprotocol/server` (latest 2.5.0, 2026-12-08, no `ext/tasks` export) and `@modelcontextprotocol/ext-tasks` (0.2.3), GitHub REST API for typescript-sdk PR #2782 (merged 2026-12-17T11:58:37Z, unreleased), SDK upgrade guide and reference files, 2.5.0 tarball `.d.mts` (exports, `setRequestHandler` overloads, `McpServerFactory`), BullMQ stalled-jobs docs, npm for `trpc-to-mcp` and `@trpc-mcp/*` (not published; `trpc-mcp` taken).
+- Not done: nothing was compiled against 2.5.0; the `ext/tasks` API was read from `main`, not a release; CI Node 20 not run; `trpc-to-mcp` source not read.
+**Decisions made:** none. Eight decisions (D1-D8) are waiting for approval in T0_REPORT.md section 7.
+**Problems / blockers:**
+- DURABLE_TASKS.md section 3 is stale: the SDK Tasks extension was merged to `main` today and is unreleased.
+- DURABLE_TASKS.md conflicts with the spec on failure mapping (tool errors must be `completed` + `isError`), progress (not supported on tasks) and `-32021` handling. Details in T0_REPORT.md section 6.4.
+- The Session 3 entry promises a post-merge verification that was never recorded; not corrected here (append-only). The checks in this session are a fresh run on `217dca8`.
+**Docs updated:** none (by instruction). Proposed fixes are in T0_REPORT.md sections 2 and 6.4.
+**Next steps:**
+1. Human reviews T0_REPORT.md and answers D1-D8.
+2. After approval: update PHASES.md with T0-T4 and fix the doc drift in the same change as T1.
+3. T1: SDK v2 migration (scope depends on D1, D2).
+**Status:** completed (T0 report delivered; stopped for approval)
+---
+## Session 5: 2026-12-17 | Kiro | Phase T1 (SDK v2 migration)
+**Goal:** Do T1 only: docs corrections, test fixes, swap to `@modelcontextprotocol/server` 2.x, serve the 2026-07-28 revision. No Tasks code.
+**Context read:** AGENTS.md, T0_REPORT.md, DURABLE_TASKS.md, PHASES.md, the files touched below, `@modelcontextprotocol/{server,client}` 2.5.0 type declarations (`createMcpHandler`, `McpServerFactory`, `serveStdio`, `VersionNegotiationMode`), SDK upgrade guide and 2026-07-28 support guide.
+**Work done:** (branch `t1/sdk-v2`, one commit per item plus a log commit)
+- Docs commit: T0-T4 added to PHASES.md before Phase 7; DURABLE_TASKS.md rewritten from T0 section 6.4 and decisions D1-D8, with open problems A (crash between `store.create` and `executor.submit`) and B (settling tasks whose worker lease expired); T0 report items 1-5, 11, 12 fixed (PHASES wording, ARCHITECTURE section 3/5, `types.ts` and DATA.md `longRunning` comments, API.md section for `mcpProcedure`/`callTool`/other exports, README and AGENTS.md commands, layout and unpublished list).
+- Test commit: bullmq tests use `it.skipIf(!redisUp)` so they show as skipped without Redis; `examples/http-express` got a `test` script and a `vitest` devDependency.
+- T1a: codemod `@modelcontextprotocol/codemod@2.5.0` via `pnpm dlx` (dry run first, then applied to `packages/mcp` and `examples/quickstart`; every change reviewed). Manual follow-up: peer dependency `@modelcontextprotocol/sdk ^1.20.0` replaced by `@modelcontextprotocol/server ^2.5.0` (codemod left it), devDependencies pinned to 2.5.0, `Tool` casts for JSON schemas in `toMcpTool`, type imports in `types.ts`, README/AGENTS/landing install text.
+- T1b: `createHttpHandler` now wraps `createMcpHandler` (one factory, both eras, context per request from `rc.requestInfo`); our GET/DELETE 405 and 500 wrapper are kept. `serveStdio` now wraps the SDK `serveStdio` (era chosen per connection). `createMcpServer` is unchanged and serves the 2025 era only when connected by hand.
+- New tests `packages/mcp/src/eras.test.ts` (17) with fixtures `src/fixtures/{cancel-router,stdio-server}.ts`: for a 2025-era client and a client pinned to 2026-07-28, over real HTTP (node:http) and real stdio (child process): era negotiation, list/call, per-request context, identical sanitized error results, progress, cancellation, raw 2025 `initialize` POST, GET/DELETE 405.
+- Changeset `.changeset/sdk-v2.md` (mcp minor with breaking peer change, core patch). API.md and ARCHITECTURE.md (ADR 8) updated.
+**Files changed:** see commits. Notable: `packages/mcp/src/{server,http,stdio,types}.ts`, `packages/mcp/package.json`, tests in `packages/mcp` and `examples/quickstart`, `pnpm-lock.yaml` (regenerated by pnpm).
+**Dependencies added/removed:**
+- removed `@modelcontextprotocol/sdk` (peer + dev) from `packages/mcp`, dev from `examples/quickstart`.
+- added `@modelcontextprotocol/server` 2.5.0 (peer `^2.5.0`, dev 2.5.0): the 2.x server package, per D2.
+- added `@modelcontextprotocol/client` 2.5.0 (dev, `packages/mcp` and `examples/quickstart`): test clients, per approval.
+- added `tsx` 4.23.15 (dev, `packages/mcp`): the stdio era test spawns a TypeScript fixture; same version as the examples.
+- added `vitest` 5.1.0 (dev, `examples/http-express`): its test now runs in `pnpm test`.
+**Verification** (all uncached with `turbo --force`; Node 24.2.0, Windows):
+- typecheck 15/15 pass; lint 12/12 pass and `prettier --check .` clean; test 12/12 tasks pass: 144 tests passed, 2 skipped; build 5/5 pass; check:publish 9/9 pass (publint + attw, no problems).
+- Skipped: the 2 Redis tests in `examples/bullmq-jobs` (no Redis here); now reported as skipped instead of passed.
+- Also ran the CI zod 3 cell locally (`scripts/use-zod.mjs 3` with `CI=true`, `turbo run test`): 12/12 tasks pass. Workspace files restored afterwards. The zod 4 cell is the default run above. Node 20 not run.
+- External checks: SDK 2.5.0 declarations; `pnpm dlx` codemod dry run; a throwaway script against `@modelcontextprotocol/sdk` 1.32.2 (deleted) showing that a 2025-era client's cancel never reaches a stateless HTTP handler (`started 1, aborted 0`).
+**Decisions made:** none beyond D1-D8. Two points inside them:
+- 2025-era cancellation over stateless HTTP does not reach the server. This is the same on SDK 1.32.2 (probe above), so tool behaviour is unchanged, but it is a limit of 2025-era stateless serving. The test asserts only that the client call settles for that case; it is documented in API.md and the changeset. 2026-07-28 HTTP and both eras on stdio do abort `ctx.mcp.signal`.
+- `createMcpServer`'s public `server` type now comes from `@modelcontextprotocol/server` (breaking, covered by the changeset).
+**Problems / blockers:**
+- The HTTP handler no longer opens a never-closed server per request by hand; lifetime is now managed by `createMcpHandler`. I did not measure leaks.
+- Not verified: behaviour against SDK versions other than 2.5.0; Node 20; the Inspector; a live Redis run of the bullmq tests; Hono/Express/Next examples with a real 2026-07-28 client (only the shared handler is covered).
+- Demand check (D7) is a human task and is still open.
+- DURABLE_TASKS.md open problems A and B must be answered in T2 before T3.
+**Docs updated:** PHASES.md, DURABLE_TASKS.md, README.md, AGENTS.md, ARCHITECTURE.md, API.md, DATA.md. DATA.md/API.md fixes beyond the requested items were limited to the SDK and era text.
+**Next steps:**
+1. Human: review the branch `t1/sdk-v2`, run the demand check (D7), merge.
+2. T2 (needs approval): re-check SDK Tasks support first (D1), then store, executor, runner, handlers.
+**Status:** completed (T1 done except the human demand check; stopped for approval)
