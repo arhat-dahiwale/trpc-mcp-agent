@@ -130,3 +130,4 @@ Express server
 | 5 | `@opentelemetry/api` only | Users choose their exporter |
 | 6 | No auth package | Context already carries identity |
 | 7 | Isolate tRPC internals in one file | Contain breakage on tRPC changes |
+| 8 | Serve both MCP protocol eras via the SDK's `createMcpHandler` / `serveStdio` (hard switch to `@modelcontextprotocol/server` 2.x) | 2026-07-28 is needed for the Tasks extension; nothing is published yet, so no 1.x compatibility is kept |

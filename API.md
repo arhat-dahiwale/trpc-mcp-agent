@@ -123,19 +123,19 @@ interface TrpcMcpServer<TRouter, Ctx> {
 }
 ```
 
-- `createMcpServer` returns the connected-wrapped low-level SDK `Server`; pass it any MCP SDK transport (stdio, in-memory, Streamable HTTP). The context is built once per connection via `createContext` (create a fresh server per HTTP request for per-request contexts).
-- `serveStdio` connects a `StdioServerTransport`, installs SIGINT/SIGTERM shutdown, and writes nothing to stdout (protocol channel only).
-- `createHttpHandler` returns a fetch-style handler built on the SDK's `WebStandardStreamableHTTPServerTransport` in **stateless mode** (verified against SDK 1.32.2): a fresh transport + server per request, context per request from `info.request` headers. Runs unchanged on Node, Bun, Deno, Hono, Next.js Route Handlers, Cloudflare Workers. Clients must send `Accept: application/json, text/event-stream`. `GET` and `DELETE` are answered **405** by the handler itself (stateless mode has no session for an SSE stream to attach to or to terminate — and the SDK would otherwise open a never-completing SSE stream on `GET`; 405 is explicitly allowed by the MCP spec for servers without GET streams). Sessions (stateful mode) are out of scope for v0.x. The handler warns at creation when the context factory appears to ignore authentication (source heuristic; silence with `suppressAuthWarning`).
+- `createMcpServer` returns the connected-wrapped low-level SDK `Server`; pass it any MCP SDK transport (stdio, in-memory, Streamable HTTP). A hand-connected server serves the 2025 era only; use `serveStdio` / `createHttpHandler` to serve 2026-07-28 as well. The package's peer dependency is `@modelcontextprotocol/server` ^2.5.0. The context is built once per connection via `createContext` (create a fresh server per HTTP request for per-request contexts).
+- `serveStdio` runs the SDK's `serveStdio` (era chosen from the connection's opening exchange: 2026-07-28 or the 2025 `initialize` handshake; one server and one context per connection), installs SIGINT/SIGTERM shutdown, and writes nothing to stdout (protocol channel only).
+- `createHttpHandler` returns a fetch-style handler built on the SDK's `createMcpHandler` (`@modelcontextprotocol/server` 2.5.0), which serves **both protocol eras from one endpoint**: the 2026-07-28 revision (per-request `_meta` envelope, no `initialize`) and 2025-era clients through the SDK's stateless legacy fallback. A fresh server per request; context per request from `info.request` headers. Runs unchanged on Node, Bun, Deno, Hono, Next.js Route Handlers, Cloudflare Workers. Clients must send `Accept: application/json, text/event-stream`. `GET` and `DELETE` are answered **405** by the handler itself (stateless mode has no session for an SSE stream to attach to or to terminate — and the SDK would otherwise open a never-completing SSE stream on `GET`; 405 is explicitly allowed by the MCP spec for servers without GET streams). Sessions (stateful mode) are out of scope for v0.x. The handler warns at creation when the context factory appears to ignore authentication (source heuristic; silence with `suppressAuthWarning`).
 
-**Protocol mapping** (verified against @modelcontextprotocol/sdk 1.32.2)
+**Protocol mapping** (verified against @modelcontextprotocol/server 2.5.0; the table applies to both eras unless noted)
 
 | MCP method | Behavior |
 |---|---|
-| `initialize` | Handled by the SDK `Server`; declares `tools` capability, sends name/version/instructions |
+| `initialize` (2025-era) / `server/discover` (2026-07-28) | Handled by the SDK; declares `tools` capability, sends name/version/instructions |
 | `tools/list` | `registry.list(ctx)`, annotations included |
 | `tools/call` | `registry.call(...)`; success returns `content: [{type:"text", text: JSON}]` (plus `structuredContent` when the tool declares an `outputSchema`); failure returns `isError: true` with `content` text `{"code","message"}` (sanitized) |
-| `notifications/progress` | Sent via `extra.sendNotification` when the client supplies a progress token |
-| cancellation | The SDK aborts the handler's `extra.signal`; the registry call returns `CANCELLED` and the late response is `isError: true` (the client has already moved on) |
+| `notifications/progress` | Sent via `ctx.mcpReq.notify` when the client supplies a progress token |
+| cancellation | The SDK aborts the handler's `ctx.mcpReq.signal` (2025-era: `notifications/cancelled`; 2026-07-28 over HTTP: the client closes the request's response stream). Not delivered for 2025-era clients over **stateless HTTP**, because the cancel notification arrives as a separate request on a fresh server instance (same limit as SDK 1.x); the registry call returns `CANCELLED` and the late response is `isError: true` (the client has already moved on) |
 
 **HTTP handler notes**
 - Context is built per request from `TransportInfo.http.request` (headers, cookies, bearer token).
@@ -218,7 +218,7 @@ interface McpToolContext {
   `mcp?: McpToolContext` in your tRPC context type.
 - `meta.mcp.longRunning` documents intent and `meta.mcp.timeoutMs` bounds the call.
 - MCP: progress flows as `notifications/progress` when the client sent a
-  `progressToken`; client cancellation aborts the handler's `extra.signal`,
+  `progressToken`; client cancellation aborts the handler's `ctx.mcpReq.signal`,
   which the registry links to `ctx.mcp.signal`; the call then returns `CANCELLED`.
 - AI SDK: the model loop's `abortSignal` is forwarded; progress reaches
   `toAiSdkTools`' `onProgress` option.

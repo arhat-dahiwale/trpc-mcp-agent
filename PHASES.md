@@ -85,11 +85,11 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 **Exit:** spec read, SDK support confirmed, docs checked against code, design approved. ✓
 
 ### T1: SDK v2 migration
-- [ ] Docs commit: T0-T4 in PHASES.md, DURABLE_TASKS.md corrected, T0 doc fixes
-- [ ] Test commit: Redis tests report skipped when Redis is down; http-express test in `pnpm test`
-- [ ] T1a: swap to `@modelcontextprotocol/server` 2.x (+ `client` dev dependency), update packages, examples, docs
-- [ ] T1b: serve 2026-07-28 via `createMcpHandler` and `serveStdio`; tests for both eras over HTTP and stdio, including cancellation
-- [ ] Changeset
+- [x] Docs commit: T0-T4 in PHASES.md, DURABLE_TASKS.md corrected, T0 doc fixes
+- [x] Test commit: Redis tests report skipped when Redis is down; http-express test in `pnpm test`
+- [x] T1a: swap to `@modelcontextprotocol/server` 2.x (+ `client` dev dependency), update packages, examples, docs
+- [x] T1b: serve 2026-07-28 via `createMcpHandler` and `serveStdio`; tests for both eras over HTTP and stdio, including cancellation
+- [x] Changeset
 - [ ] Demand check (D7, human)
 
 **Exit:** all existing tests pass on 2.x; both protocol eras tested over HTTP and stdio including cancellation; tool and error results unchanged.
@@ -133,7 +133,7 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 - [ ] API review and freeze
 - [ ] Bundle size and treeshaking check
 - [ ] Peer dependency range verification matrix
-- [ ] Changesets release PR flow
+- [x] Changesets release PR flow
 - [ ] Publish with provenance
 - [ ] Announce (GitHub release, MCP and tRPC communities)
 

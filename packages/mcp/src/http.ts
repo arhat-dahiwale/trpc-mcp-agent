@@ -1,4 +1,4 @@
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
+import { createMcpHandler } from "@modelcontextprotocol/server";
 import type { AnyRouter } from "@trpc/server";
 import type { McpServerOptions } from "./types.js";
 import { createMcpServer } from "./server.js";
@@ -27,13 +27,17 @@ function looksLikeItReadsAuth(fn: (...args: never[]) => unknown): boolean {
 /**
  * Create a fetch-style MCP endpoint over the Streamable HTTP transport.
  *
+ * Serves both protocol eras from one endpoint through the SDK's
+ * `createMcpHandler`: the 2026-07-28 revision (per-request `_meta` envelope,
+ * no `initialize`) and 2025-era clients (`initialize` handshake) via the
+ * SDK's stateless legacy fallback.
+ *
  * Runs on Node 20+, Bun, Deno, Cloudflare Workers, Hono, Next.js Route
  * Handlers - anything that speaks Web Standard `Request`/`Response`.
  *
- * Stateless mode: every request gets a fresh server + transport and builds
- * its context from that request (`createContext({ transport: "http",
- * request })`). No session state is kept; clients may send `initialize` on
- * every request or rely on stateless-aware clients.
+ * Stateless: every request gets a fresh server and builds its context from
+ * that request (`createContext({ transport: "http", request })`). No session
+ * state is kept; 2025-era clients may send `initialize` on every request.
  *
  * Security notes:
  * - Authentication is entirely in YOUR `createContext` (read the
@@ -54,6 +58,15 @@ export function createHttpHandler<TRouter extends AnyRouter, Ctx>(
       "[trpc-mcp] createHttpHandler: the provided createContext does not appear to read any authentication material (headers/tokens/cookies). MCP over HTTP without authentication exposes the exposed tools to anyone who can reach the endpoint.",
     );
   }
+
+  // One factory serves both eras; it runs once per HTTP request.
+  const handler = createMcpHandler((rc) => {
+    // `requestInfo` is the HTTP request being served. The fallback only
+    // matters if the SDK ever builds an instance without one (for example a
+    // discovery probe); an empty request yields an unauthenticated context.
+    const request = rc.requestInfo ?? new Request("http://localhost/");
+    return createMcpServer(options, { transport: "http", request }).server;
+  });
 
   return async (request: Request): Promise<Response> => {
     // Stateless mode has no session for a GET SSE stream to attach to, and
@@ -78,14 +91,8 @@ export function createHttpHandler<TRouter extends AnyRouter, Ctx>(
         },
       );
     }
-    // Stateless: a fresh transport + server per request, context per request.
-    const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-    });
-    const mcpServer = createMcpServer(options, { transport: "http", request });
-    await mcpServer.server.connect(transport);
     try {
-      return await transport.handleRequest(request);
+      return await handler.fetch(request);
     } catch {
       // Transport-level failure (bad JSON-RPC etc.). Never leak internals.
       return new Response(

@@ -1,13 +1,19 @@
-import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { serveStdio as serveSdkStdio } from "@modelcontextprotocol/server/stdio";
 import type { TransportInfo } from "@trpc-mcp/core";
 import type { AnyRouter } from "@trpc/server";
-import type { McpServerOptions, TrpcMcpServer } from "./types.js";
+import type { McpServerOptions } from "./types.js";
 import { createMcpServer } from "./server.js";
 
 /**
  * Serve the router as an MCP server over stdio.
  *
- * Resolves once the server is connected; the process stays alive until the
+ * Uses the SDK's `serveStdio`, which selects the protocol era from the
+ * connection's opening exchange: the 2026-07-28 revision (per-request
+ * envelope) or the 2025 `initialize` handshake. One server instance, and so
+ * one context, is pinned to the connection. A 2025-era opening is served
+ * exactly as before.
+ *
+ * Resolves once the server is listening; the process stays alive until the
  * client disconnects or the process receives SIGINT/SIGTERM. Nothing is ever
  * written to stdout (the protocol channel); diagnostics belong on stderr.
  */
@@ -15,11 +21,10 @@ export async function serveStdio<TRouter extends AnyRouter, Ctx>(
   options: McpServerOptions<TRouter, Ctx>,
 ): Promise<void> {
   const info: TransportInfo = { transport: "stdio", env: process.env };
-  const mcpServer: TrpcMcpServer<TRouter, Ctx> = createMcpServer(options, info);
-  await mcpServer.connect(new StdioServerTransport());
+  const handle = serveSdkStdio(() => createMcpServer(options, info).server);
 
   const shutdown = (): void => {
-    void mcpServer.close().finally(() => process.exit(0));
+    void handle.close().finally(() => process.exit(0));
   };
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);
