@@ -1,7 +1,7 @@
 /**
  * Test for the BullMQ example. Requires Redis (docker run --rm -p 6399:6379
- * redis:8-alpine). Skips automatically when Redis is unreachable so the
- * suite stays green without Docker.
+ * redis:8-alpine). When Redis is unreachable the tests are reported as
+ * skipped (not passed), so the suite stays green without Docker.
  */
 
 import { afterAll, describe, expect, it } from "vitest";
@@ -12,7 +12,7 @@ import { startReportWorker } from "./worker.js";
 import { closeQueues, REDIS_URL } from "./queue.js";
 import type { Worker } from "bullmq";
 
-/** Fails fast (no BullMQ retries) so the suite skips without Redis. */
+/** Fails fast (no BullMQ retries) so the tests are skipped without Redis. */
 async function redisAvailable(): Promise<boolean> {
   const probe = new IORedis(REDIS_URL, {
     lazyConnect: true,
@@ -30,8 +30,10 @@ async function redisAvailable(): Promise<boolean> {
   }
 }
 
-// Started lazily: BullMQ workers open their own connections, which emit
-// unhandled "error" events when Redis is down. Skip-first avoids that.
+// Probed once at collection time. Workers are started lazily inside the
+// tests: BullMQ workers open their own connections, which emit unhandled
+// "error" events when Redis is down, and skipped tests never start one.
+const redisUp = await redisAvailable();
 let worker: Worker | undefined;
 const registry = createToolRegistry<typeof jobsRouter, JobsContext>({
   router: jobsRouter,
@@ -44,11 +46,7 @@ afterAll(async () => {
 });
 
 describe("bullmq long-running tools", () => {
-  it("reports progress and completes (skips without Redis)", { timeout: 20_000 }, async () => {
-    if (!(await redisAvailable())) {
-      console.warn("SKIP: Redis not reachable (start docker redis for this test)");
-      return;
-    }
+  it.skipIf(!redisUp)("reports progress and completes", { timeout: 20_000 }, async () => {
     worker = startReportWorker();
     worker.on("error", () => undefined); // skip-failures are asserted via results
     const events: Array<{ progress: number; message?: string }> = [];
@@ -64,19 +62,22 @@ describe("bullmq long-running tools", () => {
     expect(events.some((e) => e.progress > 0 && e.progress < 100)).toBe(true);
   });
 
-  it("cancels the wait when the caller aborts (job continues)", { timeout: 20_000 }, async () => {
-    if (!(await redisAvailable())) return;
-    worker ??= startReportWorker();
-    worker.on("error", () => undefined);
-    const controller = new AbortController();
-    setTimeout(() => controller.abort(), 60);
-    const result = await registry.call(
-      "reports_generate",
-      { from: "2026-02-01", to: "2026-02-28" },
-      {},
-      { signal: controller.signal },
-    );
-    expect(result.ok).toBe(false);
-    expect(result.error?.code).toBe("CANCELLED");
-  });
+  it.skipIf(!redisUp)(
+    "cancels the wait when the caller aborts (job continues)",
+    { timeout: 20_000 },
+    async () => {
+      worker ??= startReportWorker();
+      worker.on("error", () => undefined);
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), 60);
+      const result = await registry.call(
+        "reports_generate",
+        { from: "2026-02-01", to: "2026-02-28" },
+        {},
+        { signal: controller.signal },
+      );
+      expect(result.ok).toBe(false);
+      expect(result.error?.code).toBe("CANCELLED");
+    },
+  );
 });
