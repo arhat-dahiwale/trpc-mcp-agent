@@ -21,7 +21,7 @@ export interface McpMeta {
       idempotentHint?: boolean;
       openWorldHint?: boolean;
     };
-    longRunning?: boolean;       // enables progress contract
+    longRunning?: boolean;       // documentation only; progress and signal are injected on every call
     timeoutMs?: number;
   };
 }

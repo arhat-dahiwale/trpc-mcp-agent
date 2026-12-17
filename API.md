@@ -60,6 +60,25 @@ interface RegistryOptions<TRouter, Ctx> {
 ### `zodToJsonSchema(schema, options?)`
 Adapter handling Zod v3 and v4. Auto-detects the major (`_zod` marker for v4; v3 schemas are routed to the optional peer `zod-to-json-schema`). Options: `{ zodMajor?: 3 | 4, io?: "input" | "output" }`. Both majors emit JSON Schema draft 2020-12.
 
+### Type inference helpers (Phase 6)
+```ts
+function mcpProcedure<P>(procedure: P): Branded<P>;
+function mcpProcedure<P>(procedure: P, opts: { name: string }): Branded<P>;
+function callTool<TRouter, Name extends ExposedToolNames<TRouter>>(
+  registry: ToolRegistry<TRouter, Ctx>, name: Name,
+  input: ToolInputForName<TRouter, Name>, ctx: Ctx, opts?: CallOptions
+): Promise<ToolCallResult>;
+type ExposedToolNames<TRouter>;          // union of exposed tool names
+type ToolInputForName<TRouter, Name>;    // procedure input type for a tool name
+type ToolPathForName<TRouter, Name>;     // procedure path for a tool name
+type DotToUnderscore<S extends string>;  // default naming strategy at the type level
+```
+- `mcpProcedure()` is an identity function at runtime. It brands the procedure's type because tRPC v11 does not keep `.meta()` literals in the router type (see ARCHITECTURE.md section 6). Exposure must still be declared with `meta.mcp.expose`.
+- `callTool()` rejects unknown or hidden names and wrong inputs at compile time and otherwise delegates to `registry.call`. No-input procedures take an explicit `undefined`.
+
+### Other exports
+`introspectRouter(router)` (the only reader of tRPC `_def`), `defaultNameStrategy`, `MAX_TOOL_NAME_LENGTH`, `TOOL_NAME_PATTERN`, `pathMatchesGlob`, `pathMatchesGlobs`, `deriveAnnotations`, `sanitizeError`, `ToolRegistryError`, `isZodV4Schema`. These are public but low-level; signatures follow the source in `packages/core/src`.
+
 ### `McpMeta`
 Type for `initTRPC.meta<McpMeta>()`. See DATA.md. Procedures have no description of their own in tRPC v11 (there is no `.description()` builder); the tool description comes from `meta.mcp.description` only.
 

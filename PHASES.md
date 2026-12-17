@@ -20,8 +20,8 @@ Each phase has a goal, tasks, and exit criteria. Do not start a phase until the 
 - [x] Zod v3/v4 to JSON Schema adapter
 - [x] `McpMeta` type and `.meta()` integration
 - [x] Naming strategy (`user.get` to `user_get`), collision detection
-- [x] `createToolRegistry()`: list, get, filter
-- [x] `invokeTool()` via `createCaller`
+- [x] `createToolRegistry()`: `definitions`, `list`, include/exclude filters (there is no `get`; a policy-aware `resolve` is planned in T2)
+- [x] Invocation via `createCaller` (`registry.call`; there is no separate `invokeTool`)
 - [x] Error mapping (TRPCError to safe tool error)
 - [x] Unit tests + snapshot tests of JSON Schemas
 
@@ -41,7 +41,7 @@ Each phase has a goal, tasks, and exit criteria. Do not start a phase until the 
 ## Phase 3: AI SDK adapter
 **Goal:** Same router as AI SDK tools.
 - [x] `toAiSdkTools()` returning a `ToolSet`
-- [x] Per-call context creation
+- [x] Context creation: once per `toAiSdkTools()` call (or a fixed `context` option), shared by that toolset's tool calls. Per-request context means building the toolset per request.
 - [x] Tests with a mock model in `generateText`
 
 **Exit:** `streamText` calls a tool and gets a typed result. ✓ (9 tests incl. a real `generateText` tool loop with `MockLanguageModelV4`; streamText shares the same tool/execute path)
@@ -74,6 +74,41 @@ Each phase has a goal, tasks, and exit criteria. Do not start a phase until the 
 - [x] Verify declarations (`attw`) after inference work (all 4 packages green on all resolution modes)
 
 **Exit:** Typos in tool names fail at compile time. ✓ (callTool rejects unknown/hidden names and wrong inputs at compile time; README quickstart compiled and executed as examples/quickstart)
+
+## Phase T0-T4: Durable tasks
+See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo shows durable tasks. Protocol: MCP Tasks extension `io.modelcontextprotocol/tasks` (spec 2026-07-28).
+
+### T0: Audit and design
+- [x] Run all checks, audit Phases 0-6 against code, read the spec, check SDK support (`T0_REPORT.md`)
+- [x] Design approved (decisions D1-D8, 2026-12-17)
+
+**Exit:** spec read, SDK support confirmed, docs checked against code, design approved. ✓
+
+### T1: SDK v2 migration
+- [ ] Docs commit: T0-T4 in PHASES.md, DURABLE_TASKS.md corrected, T0 doc fixes
+- [ ] Test commit: Redis tests report skipped when Redis is down; http-express test in `pnpm test`
+- [ ] T1a: swap to `@modelcontextprotocol/server` 2.x (+ `client` dev dependency), update packages, examples, docs
+- [ ] T1b: serve 2026-07-28 via `createMcpHandler` and `serveStdio`; tests for both eras over HTTP and stdio, including cancellation
+- [ ] Changeset
+- [ ] Demand check (D7, human)
+
+**Exit:** all existing tests pass on 2.x; both protocol eras tested over HTTP and stdio including cancellation; tool and error results unchanged.
+
+### T2: Tasks in memory
+- [ ] Re-check SDK Tasks support (D1)
+- [ ] `TaskStore`, `TaskExecutor`, runner, in-memory store, in-process executor, `registry.resolve`
+- [ ] `meta.mcp.task: "optional" | "required"`, protocol handlers
+- [ ] Answer open design problems A and B
+
+**Exit:** contract tests cover create, poll, complete, fail, cancel (queued, running query, running mutation), expiry, wrong-principal access, `-32021`, and a client without the extension.
+
+### T3: Redis and BullMQ
+- [ ] `@trpc-mcp/tasks-bullmq`
+
+**Exit:** after killing and restarting server and worker: queued task completes with the same ID; running query is not retried; interrupted mutation settles `failed`.
+
+### T4: Demo and release
+- [ ] Folds into Phases 7 to 9
 
 ## Phase 7: Example backend and playground
 **Goal:** Demo app.

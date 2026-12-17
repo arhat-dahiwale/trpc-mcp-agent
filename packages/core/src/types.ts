@@ -30,7 +30,7 @@ export interface McpMeta {
     tags?: string[];
     /** MCP annotations (hints for clients, derived from procedure type by default). */
     annotations?: ToolAnnotations;
-    /** Marks the tool as long-running; enables the progress contract. */
+    /** Marks the tool as long-running. Documentation only: progress and signal are injected on every call. */
     longRunning?: boolean;
     /** Hard timeout for calls to this tool, in milliseconds. */
     timeoutMs?: number;

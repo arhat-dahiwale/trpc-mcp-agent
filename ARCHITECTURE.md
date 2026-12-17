@@ -49,7 +49,7 @@ Rules: adapters depend on core, never on each other. Core imports no adapter.
 Verified tRPC 11.23.0 internals: `router._def.procedures` is a flat record keyed by dotted path; procedures are async functions with `_def` (`type`, `inputs[]`, `output?`, `meta`) attached as own properties; the caller is a recursive proxy (a function), so path resolution must treat it as one.
 
 ### Tool call (runtime)
-1. Transport builds a context via `createContext(transportInfo)`.
+1. The transport builds a context via `createContext(transportInfo)`: stdio once per connection (cached), HTTP once per request, AI SDK once per `toAiSdkTools()` call (or a fixed `context` option) and shared by that toolset's calls.
 2. `policy(ctx, tool)` runs. Failure returns `NOT_FOUND`.
 3. `router.createCaller(ctx)` is resolved (with an injected `mcp: { progress, signal }` fragment), and the procedure is called by path with the input.
 4. tRPC runs its middleware chain and Zod validation.
@@ -70,7 +70,7 @@ Note: the `mcp` fragment is injected on every call (progress is a no-op sink whe
 
 ## 5. Long-running tools
 
-- Procedures that set `meta.mcp.longRunning` receive progress capability via `ctx.mcp` (injected by the registry, merged with user context).
+- Every call receives the `ctx.mcp` capability (injected by the registry, merged with user context). `meta.mcp.longRunning` is documentation only: it is copied into the tool definition and has no runtime effect.
 - `ctx.mcp.progress(value, total?, message?)` emits MCP `notifications/progress` when the client supplied a progress token, and calls `onProgress` for the AI SDK path.
 - `ctx.mcp.signal` is an `AbortSignal` linked to MCP cancellation and `timeoutMs`.
 - In the example backend, the procedure enqueues a BullMQ job, then polls Redis `progress:{jobId}` and forwards updates until completion.

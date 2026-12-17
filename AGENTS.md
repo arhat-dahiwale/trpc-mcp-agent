@@ -18,7 +18,7 @@ Instructions for AI coding agents (Claude Code, Cursor, Codex, etc.) working in 
 - Monorepo: pnpm workspaces + Turborepo. Use `pnpm`, never `npm` or `yarn`.
 - Language: TypeScript strict. No `any` in public APIs. `unknown` plus narrowing is preferred.
 - Published packages: `packages/core`, `packages/mcp`, `packages/ai-sdk`, `packages/otel`.
-- Unpublished: `apps/playground`, `apps/docs`, `examples/backend`.
+- Unpublished: `apps/landing`, `examples/*` (quickstart, stdio-demo, http-hono, http-express, http-next, bullmq-jobs), `packages/test-utils`. Planned: `apps/playground`, `apps/docs`, `examples/backend`.
 - Peer dependencies: `@trpc/server`, `zod`, `@modelcontextprotocol/sdk`, `ai`. Do not move them to `dependencies`.
 - Core must keep **zero runtime dependencies**.
 
@@ -43,7 +43,7 @@ pnpm build            # all packages
 pnpm typecheck
 pnpm lint
 pnpm test             # vitest
-pnpm test:e2e         # playwright (needs docker compose up)
+pnpm test:e2e         # planned (Phase 7, playwright); no script exists yet
 pnpm check:publish    # publint + attw on built packages
 pnpm changeset        # add a release note for public changes
 ```

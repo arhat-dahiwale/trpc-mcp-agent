@@ -125,23 +125,24 @@ const result = streamText({ model, tools, prompt: "Find my notes about pricing" 
 ## Repo layout
 
 ```
-packages/   published libraries
-apps/       playground (Next.js) and docs
-examples/   Express + Drizzle + BullMQ sample backend
+packages/   published libraries (core, mcp, ai-sdk, otel) and test-utils
+apps/       landing page (playground and docs are planned: Phases 7 and 8)
+examples/   runnable examples: quickstart, stdio-demo, http-hono, http-express,
+            http-next, bullmq-jobs (the full Express + Drizzle backend is Phase 7)
 ```
 
 ## Development
 
 ```bash
 pnpm install
-pnpm dev          # playground + example backend
 pnpm test         # vitest (unit + type tests)
-pnpm test:e2e     # playwright
 pnpm build        # tsup for all packages
+pnpm check:publish # publint + attw
 pnpm changeset    # record a release note
+# Planned with Phase 7, no script yet: pnpm dev, pnpm test:e2e (Playwright)
 ```
 
-Requirements: Node 20+, pnpm 9+, Docker (for the example backend).
+Requirements: Node 20+, pnpm 12 (see `packageManager`), Docker (only for the bullmq example tests and the Phase 7 backend).
 
 ## Docs
 
