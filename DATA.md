@@ -23,6 +23,7 @@ export interface McpMeta {
     };
     longRunning?: boolean;       // documentation only; progress and signal are injected on every call
     timeoutMs?: number;
+    task?: "optional" | "required"; // durable task mode (MCP Tasks extension); absent = off
   };
 }
 
@@ -69,6 +70,24 @@ export type TransportInfo =
   | { transport: "http"; request: Request }
   | { transport: "ai-sdk"; options?: unknown };
 ```
+
+### Durable task records (`TaskStore`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `taskId` | string | `crypto.randomUUID()`; unguessable, never sufficient for access |
+| `ownerKey` | string | `principalKey(principal)`: JSON of `[tenantId ?? null, id]` |
+| `tool`, `toolType` | string, `query` \| `mutation` | resolved again with policy at execution |
+| `input` | JSON | deleted when the task becomes terminal |
+| `principal` | `TaskPrincipal` | plain JSON, 4 KB max, no tokens |
+| `status` | `working` \| `completed` \| `failed` \| `cancelled` | terminal states never change |
+| `statusMessage` | string? | progress text, "Cancellation requested", "Task interrupted" |
+| `result` | `ToolCallResult`? | `completed` only, sanitized, includes tool errors |
+| `failure` | `{ code, message }`? | `failed` only (infrastructure) |
+| `createdAt`, `lastUpdatedAt` | ms | exposed as ISO 8601 |
+| `ttlMs` | number | finite; extended on settle by the retention window |
+| `claimedBy`, `leaseExpiresAt` | string?, ms? | set once by `claim`; a lapsed lease is settled `failed` by `reconcile` |
+| `cancelRequested` | boolean | D5: running mutations keep working until they end |
 
 ### Naming rules
 - Path `a.b.c` becomes `a_b_c`.

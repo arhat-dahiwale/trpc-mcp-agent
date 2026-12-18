@@ -10,6 +10,7 @@ import {
   type TestRouter,
 } from "@trpc-mcp/test-utils";
 import { initTRPC } from "@trpc/server";
+import type { McpMeta } from "@trpc-mcp/core";
 
 beforeEach(() => resetTestNotes());
 
@@ -228,5 +229,21 @@ describe("toAiSdkTools with other parser libraries", () => {
       stopWhen: stepCountIs(2),
     });
     expect(result.toolResults[0]).toMatchObject({ output: 42 });
+  });
+});
+
+describe("toAiSdkTools and durable task modes", () => {
+  it("omits task-required tools and keeps task-optional ones as normal calls", async () => {
+    const t = initTRPC.context<object>().meta<McpMeta>().create();
+    const router = t.router({
+      optionalJob: t.procedure.meta({ mcp: { expose: true, task: "optional" } }).query(() => "ran"),
+      requiredJob: t.procedure
+        .meta({ mcp: { expose: true, task: "required" } })
+        .query(() => "never offered"),
+    });
+    const tools = await toAiSdkTools({ router, createContext: () => ({}) });
+    expect(Object.keys(tools)).toEqual(["optionalJob"]);
+    const execute = tools.optionalJob?.execute as (input: unknown, o: object) => Promise<unknown>;
+    expect(await execute({}, { toolCallId: "1", messages: [] })).toBe("ran");
   });
 });

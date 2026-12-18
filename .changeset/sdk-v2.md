@@ -3,7 +3,7 @@
 "@trpc-mcp/core": patch
 ---
 
-Move the MCP adapter from `@modelcontextprotocol/sdk` 1.x to `@modelcontextprotocol/server` 2.x (tested with 2.5.0).
+Move the MCP adapter from `@modelcontextprotocol/sdk` 1.x to `@modelcontextprotocol/server` 2.x (tested with 2.5.0 and 2.6.0).
 
 - **Breaking (peer dependency):** `@trpc-mcp/mcp` now peer-depends on `@modelcontextprotocol/server` `^2.5.0` instead of `@modelcontextprotocol/sdk`. The `TrpcMcpServer.server` and `connect()` types come from the new package. Install `@modelcontextprotocol/server`, and `@modelcontextprotocol/client` for client-side tests.
 - `createHttpHandler` and `serveStdio` now serve both protocol eras: the 2026-07-28 revision and 2025-era clients (via the SDK's `createMcpHandler` and `serveStdio`). Tool results and error results are unchanged.

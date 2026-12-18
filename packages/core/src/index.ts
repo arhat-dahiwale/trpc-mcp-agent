@@ -29,7 +29,42 @@ export { pathMatchesGlob, pathMatchesGlobs } from "./glob.js";
 export { deriveAnnotations } from "./annotations.js";
 export { sanitizeError, ToolRegistryError } from "./errors.js";
 
+export {
+  DEFAULT_RETENTION_MS,
+  INTERRUPTED_FAILURE,
+  InMemoryTaskStore,
+  assertValidTtl,
+} from "./tasks/memory-store.js";
+export type { InMemoryTaskStoreOptions } from "./tasks/memory-store.js";
+export { InProcessTaskExecutor } from "./tasks/memory-executor.js";
+export type { InProcessTaskExecutorOptions } from "./tasks/memory-executor.js";
+export { createTaskRunner, startTaskReconciler } from "./tasks/runner.js";
+export type { ReconcilerOptions, TaskReconciler, TaskRunnerOptions } from "./tasks/runner.js";
+export {
+  MAX_PRINCIPAL_SIZE,
+  TaskPrincipalError,
+  normalizePrincipal,
+  principalKey,
+} from "./tasks/principal.js";
 export type {
+  ClaimedTask,
+  CreateTaskContext,
+  CreateTaskParams,
+  HeartbeatResult,
+  ReconcileResult,
+  TaskClaimValue,
+  TaskExecutor,
+  TaskOutcome,
+  TaskPrincipal,
+  TaskRunner,
+  TaskStatus,
+  TaskStore,
+  TaskView,
+  WorkerLease,
+} from "./tasks/types.js";
+
+export type {
+  ToolTaskMode,
   CallOptions,
   JsonSchema,
   McpMeta,

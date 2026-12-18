@@ -1,4 +1,4 @@
-import type { AnyRouter } from "@trpc/server";
+import { TRPCError, type AnyRouter } from "@trpc/server";
 import { deriveAnnotations } from "./annotations.js";
 import { sanitizeError, ToolAbort, ToolRegistryError } from "./errors.js";
 import { pathMatchesGlobs } from "./glob.js";
@@ -33,6 +33,12 @@ export interface ToolRegistry<TRouter = unknown, Ctx = unknown> {
   /** Definitions visible to this context after policy. */
   list(ctx: Ctx): Promise<ToolDefinition[]>;
   /**
+   * Policy-aware lookup: the definition when the tool exists and policy
+   * allows it for `ctx`, otherwise `undefined` (unknown and denied are
+   * indistinguishable).
+   */
+  resolve(name: string, ctx: Ctx): Promise<ToolDefinition | undefined>;
+  /**
    * Invoke a tool by name. Denied and unknown tools return the identical
    * NOT_FOUND error. Never throws; failures come back as sanitized results.
    */
@@ -64,6 +70,11 @@ export function createToolRegistry<TRouter extends AnyRouter, Ctx>(
     if (!passesPathFilters(path, options.include, options.exclude)) continue;
 
     const name = assertValidToolName(mcpMeta.name ?? nameStrategy(path), path);
+    if (mcpMeta.task !== undefined && mcpMeta.task !== "optional" && mcpMeta.task !== "required") {
+      throw new ToolRegistryError(
+        `Invalid meta.mcp.task for "${path}": expected "optional" or "required".`,
+      );
+    }
     const type = proc.type as ProcedureType;
     const annotations = deriveAnnotations(type, mcpMeta.annotations);
 
@@ -106,6 +117,7 @@ export function createToolRegistry<TRouter extends AnyRouter, Ctx>(
       tags: [...(mcpMeta.tags ?? [])],
       longRunning: mcpMeta.longRunning === true,
       ...(mcpMeta.timeoutMs !== undefined ? { timeoutMs: mcpMeta.timeoutMs } : {}),
+      ...(mcpMeta.task !== undefined ? { task: mcpMeta.task } : {}),
     };
 
     entryList.push({ def, inputs: proc.inputs, output: proc.output });
@@ -153,6 +165,12 @@ export function createToolRegistry<TRouter extends AnyRouter, Ctx>(
         }
       }
       return visible;
+    },
+
+    async resolve(name: string, ctx: Ctx): Promise<ToolDefinition | undefined> {
+      const entry = entries.get(name);
+      if (entry === undefined) return undefined;
+      return (await checkPolicy(ctx, toInfo(entry.def))) ? entry.def : undefined;
     },
 
     async call(
@@ -227,6 +245,7 @@ export function createToolRegistry<TRouter extends AnyRouter, Ctx>(
           controller.signal,
           () => abortReason,
           timeoutMs,
+          opts?.awaitProcedure === true,
         );
         return {
           ok: true,
@@ -328,15 +347,38 @@ async function invokeProcedure(
   signal: AbortSignal,
   abortReason: () => "cancelled" | "timeout",
   timeoutMs: number | undefined,
+  awaitProcedure: boolean,
 ): Promise<unknown> {
   const procedureFn = resolveProcedurePath(caller, path);
   if (typeof procedureFn !== "function") {
     throw new ToolAbort("INTERNAL", `Procedure "${path}" is not invocable.`);
   }
 
+  const abortError = (): ToolAbort =>
+    abortReason() === "timeout"
+      ? new ToolAbort(
+          "TIMEOUT",
+          `Tool call timed out${timeoutMs !== undefined ? ` after ${timeoutMs} ms` : ""}.`,
+        )
+      : new ToolAbort("CANCELLED", "Tool call was cancelled.");
+
   const invocation = Promise.resolve(
     input === undefined ? procedureFn.call(caller) : procedureFn.call(caller, input),
   );
+
+  if (awaitProcedure) {
+    // D5: report what the procedure actually did. A procedure that gives up
+    // because of the abort (CLIENT_CLOSED_REQUEST) maps to the abort reason;
+    // anything else, including success after an abort, is reported as-is.
+    try {
+      return await invocation;
+    } catch (err) {
+      if (signal.aborted && err instanceof TRPCError && err.code === "CLIENT_CLOSED_REQUEST") {
+        throw abortError();
+      }
+      throw err;
+    }
+  }
   // The losing promise must not become an unhandled rejection.
   invocation.catch(() => undefined);
 

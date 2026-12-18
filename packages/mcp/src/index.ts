@@ -11,3 +11,6 @@ export { serveStdio } from "./stdio.js";
 export { createHttpHandler } from "./http.js";
 export type { McpServerOptions, TrpcMcpServer } from "./types.js";
 export type { HttpHandlerOptions } from "./http.js";
+
+export type { McpTasksOptions } from "./types.js";
+export { DEFAULT_TASK_POLL_INTERVAL_MS, DEFAULT_TASK_TTL_MS } from "./tasks.js";

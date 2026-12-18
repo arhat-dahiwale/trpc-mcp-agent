@@ -50,6 +50,9 @@ export async function toAiSdkTools<TRouter extends AnyRouter, Ctx>(
 
   const toolSet: ToolSet = {};
   for (const def of visible) {
+    // The AI SDK has no durable tasks: "required" task tools would hold the
+    // model loop open, so they are not offered. "optional" ones run normally.
+    if (def.task === "required") continue;
     toolSet[def.name] = tool({
       description: def.description,
       // ai's jsonSchema() types the parameter as JSONSchema7; our JsonSchema

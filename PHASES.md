@@ -95,12 +95,12 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 **Exit:** all existing tests pass on 2.x; both protocol eras tested over HTTP and stdio including cancellation; tool and error results unchanged.
 
 ### T2: Tasks in memory
-- [ ] Re-check SDK Tasks support (D1)
-- [ ] `TaskStore`, `TaskExecutor`, runner, in-memory store, in-process executor, `registry.resolve`
-- [ ] `meta.mcp.task: "optional" | "required"`, protocol handlers
-- [ ] Answer open design problems A and B
+- [x] Re-check SDK Tasks support (D1)
+- [x] `TaskStore`, `TaskExecutor`, runner, in-memory store, in-process executor, `registry.resolve`
+- [x] `meta.mcp.task: "optional" | "required"`, protocol handlers
+- [x] Answer open design problems A and B
 
-**Exit:** contract tests cover create, poll, complete, fail, cancel (queued, running query, running mutation), expiry, wrong-principal access, `-32021`, and a client without the extension.
+**Exit:** contract tests cover create, poll, complete, fail, cancel (queued, running query, running mutation), expiry, wrong-principal access, `-32021`, and a client without the extension. ? (core `tasks.test.ts` 27, mcp `tasks.test.ts` 17 over HTTP both eras + stdio)
 
 ### T3: Redis and BullMQ
 - [ ] `@trpc-mcp/tasks-bullmq`

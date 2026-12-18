@@ -1,6 +1,35 @@
 import type { Server, Transport } from "@modelcontextprotocol/server";
 import type { AnyRouter } from "@trpc/server";
-import type { RegistryOptions, ToolRegistry, TransportInfo } from "@trpc-mcp/core";
+import type {
+  RegistryOptions,
+  TaskExecutor,
+  TaskPrincipal,
+  TaskStore,
+  ToolRegistry,
+  TransportInfo,
+} from "@trpc-mcp/core";
+
+/**
+ * Durable tasks over the MCP Tasks extension (`io.modelcontextprotocol/tasks`).
+ * Only tools with `meta.mcp.task` are affected, and only on 2026-07-28
+ * requests that declare the extension.
+ */
+export interface McpTasksOptions<Ctx> {
+  /** Where tasks live. `InMemoryTaskStore` for tests; a durable store in production. */
+  store: TaskStore;
+  /** Where task ids go to run (`InProcessTaskExecutor`, or a queue). */
+  executor: Pick<TaskExecutor, "submit">;
+  /**
+   * The serializable identity of the caller, or `undefined` when anonymous.
+   * Stored with the task and used to rebuild a worker context. Never return
+   * tokens or the request. Anonymous callers never get a task.
+   */
+  principal: (ctx: Ctx) => TaskPrincipal | undefined;
+  /** Retention from creation, ms (finite). Default 1 hour. */
+  ttlMs?: number;
+  /** Suggested client polling interval, ms. Default 1000. */
+  pollIntervalMs?: number;
+}
 
 /**
  * Options for the MCP adapter: the registry options plus server identity.
@@ -15,6 +44,8 @@ export interface McpServerOptions<TRouter extends AnyRouter, Ctx> extends Regist
   version: string;
   /** Optional instructions shown to MCP clients. */
   instructions?: string;
+  /** Enable durable tasks. Absent: `meta.mcp.task` is ignored and every tool runs as a normal call. */
+  tasks?: McpTasksOptions<Ctx>;
 }
 
 /**

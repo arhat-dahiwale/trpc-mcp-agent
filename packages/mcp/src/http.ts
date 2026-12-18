@@ -1,7 +1,7 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import type { AnyRouter } from "@trpc/server";
 import type { McpServerOptions } from "./types.js";
-import { createMcpServer } from "./server.js";
+import { buildMcpServer } from "./server.js";
 
 export interface HttpHandlerOptions<TRouter extends AnyRouter, Ctx> extends McpServerOptions<
   TRouter,
@@ -60,12 +60,17 @@ export function createHttpHandler<TRouter extends AnyRouter, Ctx>(
   }
 
   // One factory serves both eras; it runs once per HTTP request.
-  const handler = createMcpHandler((rc) => {
+  const handler = createMcpHandler(async (rc) => {
     // `requestInfo` is the HTTP request being served. The fallback only
     // matters if the SDK ever builds an instance without one (for example a
     // discovery probe); an empty request yields an unauthenticated context.
     const request = rc.requestInfo ?? new Request("http://localhost/");
-    return createMcpServer(options, { transport: "http", request }).server;
+    const info = { transport: "http", request } as const;
+    // With tasks, build the context first: the task principal must be known
+    // synchronously when the SDK serves tasks/get, update and cancel.
+    const prebuilt =
+      options.tasks !== undefined ? { context: await options.createContext(info) } : undefined;
+    return buildMcpServer(options, info, prebuilt).instance;
   });
 
   return async (request: Request): Promise<Response> => {

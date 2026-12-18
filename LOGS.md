@@ -462,3 +462,29 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 1. Human: review the branch `t1/sdk-v2`, run the demand check (D7), merge.
 2. T2 (needs approval): re-check SDK Tasks support first (D1), then store, executor, runner, handlers.
 **Status:** completed (T1 done except the human demand check; stopped for approval)
+---
+## Session 6: 2026-12-18 | Kiro (unattended overnight run) | T2 Tasks in memory
+**Goal:** Implement durable tasks in memory per DURABLE_TASKS.md and D1-D8.
+**Context read:** DURABLE_TASKS.md, T0_REPORT.md section 6, PHASES.md T2, core registry/types, mcp server/http/stdio; `@modelcontextprotocol/server@2.6.0` `dist/ext/tasks/index.d.mts` and `index.mjs`, `extension-*.d.mts` (`ServerExtension`, `McpServerOptions.extensions`); `@modelcontextprotocol/client@2.6.0` `dist/ext/tasks/index.d.mts` (`TasksClientExtension`).
+**Work done:**
+- npm check: `@modelcontextprotocol/server` 2.6.0 (2026-12-17T18:55:56Z) exports `./ext/tasks`. Adopted behind our `TaskStore` (D1). Bumped server/client to 2.6.0; pnpm added the three 2.6.0 packages to `minimumReleaseAgeExclude` automatically.
+- Probe (temporary script, deleted): the SDK `TasksExtension` needs an `McpServer`; our low-level `tools/*` handlers registered on `mcp.server` work with it on both eras over `createMcpHandler`.
+- core: `tasks/{types,principal,memory-store,memory-executor,runner}.ts`; `meta.mcp.task`, `ToolDefinition.task`, `registry.resolve`, `CallOptions.awaitProcedure` (D5), transport `"task"`. Zero runtime deps kept (`crypto.randomUUID`, `structuredClone` are globals).
+- mcp: `src/tasks.ts` (only file importing `ext/tasks`): store adapter + per-call decision; `buildMcpServer` (internal) with prebuilt context so the principal is known synchronously; `tasks` option.
+- ai-sdk: `"required"` task tools omitted.
+- Tests: core `tasks/tasks.test.ts` (27), mcp `tasks.test.ts` (17) + fixtures.
+- Docs: API.md (durable tasks section, duplicate `zodToJsonSchema` removed), DATA.md, ARCHITECTURE.md, DURABLE_TASKS.md (A/B answered, SDK status), PHASES.md, changeset `durable-tasks.md`.
+**Dependencies added/removed:** `@modelcontextprotocol/server` and `/client` 2.5.0 -> 2.6.0 (first release with `ext/tasks`). Peer range `^2.6.0`.
+**Verification:** `turbo run typecheck lint test` (CI=true): 36/36 tasks; core 102, mcp 58, ai-sdk 10, otel 5, examples green, bullmq 2 skipped (no Redis yet).
+**Unattended decisions:**
+- Adopt SDK 2.6.0 `TasksExtension` instead of hand-written handlers: D1 says prefer the SDK when a release exists.
+- Without the `tasks` option, `meta.mcp.task` is ignored (tools run normally): safest reversible choice, matches pre-T2 behaviour.
+- Anonymous callers never get a task (`required` -> UNAUTHORIZED tool error, `optional` -> normal call): rule 1 needs an owner.
+- Task created before input validation; invalid input completes as a BAD_REQUEST tool error: matches spec (`completed` + `isError`) and keeps one validation path (tRPC).
+- No separate "invoked" marker for open problem B: a claimed task is never re-run, per D6; simplest safe default.
+- `createTaskContext` failure settles `completed` with UNAUTHORIZED: T0_REPORT 6.3 item 3.
+- Retention after settle 1 h, default TTL 1 h, poll 1 s: conservative defaults, all configurable.
+**Problems / blockers:** none. SDK `ext/tasks` is `@experimental`; a minor release may change it.
+**Docs updated:** API.md, DATA.md, ARCHITECTURE.md, DURABLE_TASKS.md, PHASES.md.
+**Next steps:** T3 Redis/BullMQ.
+**Status:** completed

@@ -34,8 +34,17 @@ export interface McpMeta {
     longRunning?: boolean;
     /** Hard timeout for calls to this tool, in milliseconds. */
     timeoutMs?: number;
+    /**
+     * Durable task mode (MCP Tasks extension). `"optional"`: a client that
+     * declared the extension gets a task, others get a normal call.
+     * `"required"`: clients without the extension get `-32021`. Absent: off.
+     */
+    task?: ToolTaskMode;
   };
 }
+
+/** Durable task mode for a tool. */
+export type ToolTaskMode = "optional" | "required";
 
 /** MCP tool annotations. Defaults derive from the procedure type. */
 export interface ToolAnnotations {
@@ -77,6 +86,8 @@ export interface ToolDefinition {
   tags: string[];
   longRunning: boolean;
   timeoutMs?: number;
+  /** Durable task mode; absent when the tool never runs as a task. */
+  task?: ToolTaskMode;
 }
 
 /** Subset of a tool definition passed to policy functions. */
@@ -108,7 +119,14 @@ export interface CallOptions {
   /** Receives progress events from `ctx.mcp.progress`. */
   onProgress?: (event: McpProgressEvent) => void;
   /** Logical transport name, used for tracing attributes. */
-  transport?: "stdio" | "http" | "ai-sdk" | (string & {});
+  transport?: "stdio" | "http" | "ai-sdk" | "task" | (string & {});
+  /**
+   * Wait for the procedure to really end, even after cancellation or a
+   * timeout aborted `ctx.mcp.signal`, and report what it actually did.
+   * Default `false`: return CANCELLED/TIMEOUT immediately (abort race).
+   * The task runner sets this (decision D5).
+   */
+  awaitProcedure?: boolean;
 }
 
 export interface McpProgressEvent {

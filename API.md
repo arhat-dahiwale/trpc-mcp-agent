@@ -82,9 +82,6 @@ type DotToUnderscore<S extends string>;  // default naming strategy at the type 
 ### `McpMeta`
 Type for `initTRPC.meta<McpMeta>()`. See DATA.md. Procedures have no description of their own in tRPC v11 (there is no `.description()` builder); the tool description comes from `meta.mcp.description` only.
 
-### `zodToJsonSchema(schema)`
-Adapter handling Zod v3 and v4.
-
 ---
 
 ## `@trpc-mcp/mcp`
@@ -123,11 +120,11 @@ interface TrpcMcpServer<TRouter, Ctx> {
 }
 ```
 
-- `createMcpServer` returns the connected-wrapped low-level SDK `Server`; pass it any MCP SDK transport (stdio, in-memory, Streamable HTTP). A hand-connected server serves the 2025 era only; use `serveStdio` / `createHttpHandler` to serve 2026-07-28 as well. The package's peer dependency is `@modelcontextprotocol/server` ^2.5.0. The context is built once per connection via `createContext` (create a fresh server per HTTP request for per-request contexts).
+- `createMcpServer` returns the connected-wrapped low-level SDK `Server`; pass it any MCP SDK transport (stdio, in-memory, Streamable HTTP). A hand-connected server serves the 2025 era only; use `serveStdio` / `createHttpHandler` to serve 2026-07-28 as well. The package's peer dependency is `@modelcontextprotocol/server` ^2.6.0. The context is built once per connection via `createContext` (create a fresh server per HTTP request for per-request contexts).
 - `serveStdio` runs the SDK's `serveStdio` (era chosen from the connection's opening exchange: 2026-07-28 or the 2025 `initialize` handshake; one server and one context per connection), installs SIGINT/SIGTERM shutdown, and writes nothing to stdout (protocol channel only).
-- `createHttpHandler` returns a fetch-style handler built on the SDK's `createMcpHandler` (`@modelcontextprotocol/server` 2.5.0), which serves **both protocol eras from one endpoint**: the 2026-07-28 revision (per-request `_meta` envelope, no `initialize`) and 2025-era clients through the SDK's stateless legacy fallback. A fresh server per request; context per request from `info.request` headers. Runs unchanged on Node, Bun, Deno, Hono, Next.js Route Handlers, Cloudflare Workers. Clients must send `Accept: application/json, text/event-stream`. `GET` and `DELETE` are answered **405** by the handler itself (stateless mode has no session for an SSE stream to attach to or to terminate — and the SDK would otherwise open a never-completing SSE stream on `GET`; 405 is explicitly allowed by the MCP spec for servers without GET streams). Sessions (stateful mode) are out of scope for v0.x. The handler warns at creation when the context factory appears to ignore authentication (source heuristic; silence with `suppressAuthWarning`).
+- `createHttpHandler` returns a fetch-style handler built on the SDK's `createMcpHandler` (`@modelcontextprotocol/server` 2.6.0), which serves **both protocol eras from one endpoint**: the 2026-07-28 revision (per-request `_meta` envelope, no `initialize`) and 2025-era clients through the SDK's stateless legacy fallback. A fresh server per request; context per request from `info.request` headers. Runs unchanged on Node, Bun, Deno, Hono, Next.js Route Handlers, Cloudflare Workers. Clients must send `Accept: application/json, text/event-stream`. `GET` and `DELETE` are answered **405** by the handler itself (stateless mode has no session for an SSE stream to attach to or to terminate — and the SDK would otherwise open a never-completing SSE stream on `GET`; 405 is explicitly allowed by the MCP spec for servers without GET streams). Sessions (stateful mode) are out of scope for v0.x. The handler warns at creation when the context factory appears to ignore authentication (source heuristic; silence with `suppressAuthWarning`).
 
-**Protocol mapping** (verified against @modelcontextprotocol/server 2.5.0; the table applies to both eras unless noted)
+**Protocol mapping** (verified against @modelcontextprotocol/server 2.6.0; the table applies to both eras unless noted)
 
 | MCP method | Behavior |
 |---|---|
@@ -193,6 +190,69 @@ Tool input and output are **not** recorded by default. Exceptions are recorded b
 
 ---
 
+## Durable tasks (T2)
+
+Protocol: MCP Tasks extension `io.modelcontextprotocol/tasks` (spec 2026-07-28), served through the SDK's `TasksExtension` (`@modelcontextprotocol/server/ext/tasks`, 2.6.0, experimental). Design and rules: DURABLE_TASKS.md.
+
+### Opt-in per tool
+```ts
+.meta({ mcp: { expose: true, task: "optional" | "required" } })
+```
+- `"optional"`: a 2026-07-28 request that declares the extension gets a task handle (`resultType: "task"`); any other request runs the call normally.
+- `"required"`: requests without the extension (including every 2025-era request) get JSON-RPC `-32021` (Missing Required Client Capability).
+- Anonymous callers (`principal(ctx)` returns `undefined`) never get a task: `"optional"` runs normally, `"required"` returns an `UNAUTHORIZED` tool error.
+- Tools hidden by policy return the usual `NOT_FOUND` tool result, never a task or `-32021`.
+- `toAiSdkTools` omits `"required"` tools and runs `"optional"` ones normally.
+
+### `@trpc-mcp/core`
+```ts
+interface TaskPrincipal { id: string; tenantId?: string; claims?: Record<string, string | number | boolean | readonly string[]> }
+
+interface TaskStore {
+  create(p: CreateTaskParams): Promise<TaskView>;          // durable before resolving
+  get(taskId: string, ownerKey: string): Promise<TaskView | undefined>;
+  exists(taskId: string, ownerKey: string): Promise<boolean>;
+  cancel(taskId: string, ownerKey: string): Promise<boolean>;
+  claim(taskId: string, lease: WorkerLease): Promise<ClaimedTask | undefined>; // once-only
+  heartbeat(taskId: string, lease: WorkerLease, patch?: { statusMessage?: string }): Promise<"ok" | "cancel-requested" | "lost">;
+  settle(taskId: string, lease: WorkerLease, outcome: TaskOutcome): Promise<boolean>; // compare-and-set
+  reconcile(opts: { unclaimedAfterMs: number }): Promise<ReconcileResult>;
+}
+interface TaskExecutor { submit(taskId: string): Promise<void>; start(run: TaskRunner): Promise<void>; stop(opts?: { drain?: boolean }): Promise<void> }
+
+class InMemoryTaskStore implements TaskStore    // options: { now?, createTaskId?, retentionMs? }; not restart-safe
+class InProcessTaskExecutor implements TaskExecutor // options: { concurrency? }; not restart-safe
+function createTaskRunner<Ctx>(o: { store; registry; createTaskContext: (p: TaskPrincipal, info: { taskId; tool }) => Ctx | Promise<Ctx>; workerId?; leaseMs?; heartbeatMs? }): TaskRunner;
+function startTaskReconciler(o: { store; executor; unclaimedAfterMs?; intervalMs? }): { runOnce(); stop() };
+function normalizePrincipal(value: unknown): TaskPrincipal; // plain JSON only, <= 4 KB
+function principalKey(p: TaskPrincipal): string;          // ownership key: tenantId + id
+```
+- `registry.resolve(name, ctx)`: policy-aware lookup; unknown and denied both give `undefined`.
+- `CallOptions.awaitProcedure`: wait for the procedure to really end after an abort and report the real outcome (used by the runner, D5). `CallOptions.transport` accepts `"task"`.
+- `ToolDefinition.task` carries the mode.
+- Results: any `ToolCallResult` (including tool errors, `TIMEOUT`, `CANCELLED`) is stored as `completed`; `failed` is only infrastructure, today `{ code: -32603, message: "Task interrupted" }` for an expired worker lease.
+- Cancellation (D5): a queued task or a running query becomes `cancelled` immediately; a running mutation stays `working` ("Cancellation requested") until the procedure ends, then records `cancelled` (if it gave up via `CLIENT_CLOSED_REQUEST`) or its actual result.
+- No automatic retries (D6): `claim` succeeds once per task, ever. The reconciler re-submits tasks never claimed within `unclaimedAfterMs` and settles expired leases `failed`.
+- TTL: finite, from creation; on settle it is extended by the store's retention window so results stay readable. Execution timeout stays `meta.mcp.timeoutMs`. Expired tasks are deleted with inputs and results.
+- Progress in task mode becomes `statusMessage` only (the spec carries no progress on tasks).
+
+### `@trpc-mcp/mcp`
+```ts
+interface McpServerOptions<TRouter, Ctx> {
+  // ...
+  tasks?: {
+    store: TaskStore;
+    executor: Pick<TaskExecutor, "submit">;
+    principal: (ctx: Ctx) => TaskPrincipal | undefined;
+    ttlMs?: number;          // default 1 hour (DEFAULT_TASK_TTL_MS)
+    pollIntervalMs?: number; // default 1000 (DEFAULT_TASK_POLL_INTERVAL_MS)
+  };
+}
+```
+- With `tasks`, `createHttpHandler` and `serveStdio` build the context before the server (the principal must be known synchronously for `tasks/*`). The server is an SDK `McpServer` carrying `TasksExtension`; our low-level `tools/*` handlers are unchanged.
+- `tasks/get`, `tasks/update` (acknowledge only), `tasks/cancel`: 2026-07-28 only (`-32601` on 2025-era); `-32021` without the extension; `-32602` for unknown, expired and foreign tasks (identical answers).
+- Without `tasks`, `meta.mcp.task` is ignored and the extension is not advertised.
+- Over stateless HTTP every poll is a new request: the owner is re-derived from that request's context.
 ## Error codes (sanitized)
 
 `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `TIMEOUT`, `CANCELLED`, `INTERNAL`

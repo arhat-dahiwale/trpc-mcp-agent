@@ -2,7 +2,7 @@ import { serveStdio as serveSdkStdio } from "@modelcontextprotocol/server/stdio"
 import type { TransportInfo } from "@trpc-mcp/core";
 import type { AnyRouter } from "@trpc/server";
 import type { McpServerOptions } from "./types.js";
-import { createMcpServer } from "./server.js";
+import { buildMcpServer } from "./server.js";
 
 /**
  * Serve the router as an MCP server over stdio.
@@ -21,7 +21,11 @@ export async function serveStdio<TRouter extends AnyRouter, Ctx>(
   options: McpServerOptions<TRouter, Ctx>,
 ): Promise<void> {
   const info: TransportInfo = { transport: "stdio", env: process.env };
-  const handle = serveSdkStdio(() => createMcpServer(options, info).server);
+  const handle = serveSdkStdio(async () => {
+    const prebuilt =
+      options.tasks !== undefined ? { context: await options.createContext(info) } : undefined;
+    return buildMcpServer(options, info, prebuilt).instance;
+  });
 
   const shutdown = (): void => {
     void handle.close().finally(() => process.exit(0));

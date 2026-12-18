@@ -1,12 +1,15 @@
-import { Server, type Tool } from "@modelcontextprotocol/server";
+import { McpServer, Server, type Tool } from "@modelcontextprotocol/server";
 import {
   createToolRegistry,
+  principalKey,
+  normalizePrincipal,
   type ToolCallResult,
   type ToolDefinition,
   type TransportInfo,
 } from "@trpc-mcp/core";
 import type { AnyRouter } from "@trpc/server";
 import type { McpServerOptions, TrpcMcpServer } from "./types.js";
+import { createTaskWiring } from "./tasks.js";
 
 /**
  * Map a registry definition to an MCP tool descriptor.
@@ -76,27 +79,36 @@ function toCallToolResult(
  * The context is built once per connection via `options.createContext`
  * (build a fresh server per HTTP request for per-request contexts).
  *
- * Verified against @modelcontextprotocol/server 2.5.0:
+ * Verified against @modelcontextprotocol/server 2.6.0:
  * - the low-level `Server` handles `initialize` and links
- *   `notifications/cancelled` to the handler's `extra.signal`;
- * - progress notifications flow when the client supplies a progress token.
+ *   `notifications/cancelled` to the handler's `ctx.mcpReq.signal`;
+ * - progress notifications flow when the client supplies a progress token;
+ * - with `tasks`, an `McpServer` carries the SDK `TasksExtension` and our
+ *   low-level handlers are registered on its `server`.
  */
 export function createMcpServer<TRouter extends AnyRouter, Ctx>(
   options: McpServerOptions<TRouter, Ctx>,
   transportInfo: TransportInfo,
 ): TrpcMcpServer<TRouter, Ctx> {
+  return buildMcpServer(options, transportInfo).trpc;
+}
+
+/**
+ * @internal Used by `createHttpHandler` and `serveStdio`, whose SDK factories
+ * may be async: they build the context first so the task principal is known
+ * synchronously, as the SDK's `TasksExtension` requires.
+ */
+export function buildMcpServer<TRouter extends AnyRouter, Ctx>(
+  options: McpServerOptions<TRouter, Ctx>,
+  transportInfo: TransportInfo,
+  prebuilt?: { context: Ctx },
+): { trpc: TrpcMcpServer<TRouter, Ctx>; instance: McpServer | Server } {
   const registry = createToolRegistry<TRouter, Ctx>(options);
+  const hasOutputSchema = (name: string): boolean =>
+    registry.definitions().some((d) => d.name === name && d.outputSchema !== undefined);
 
-  const server = new Server(
-    { name: options.name, version: options.version },
-    {
-      capabilities: { tools: { listChanged: false } },
-      ...(options.instructions !== undefined ? { instructions: options.instructions } : {}),
-    },
-  );
-
-  // One context per connection, built lazily on first use.
-  let ctx: Ctx | undefined;
+  // One context per connection: prebuilt, or built lazily on first use.
+  let ctx: Ctx | undefined = prebuilt?.context;
   let ctxPromise: Promise<Ctx> | undefined;
   async function getContext(): Promise<Ctx> {
     if (ctx !== undefined) return ctx;
@@ -110,31 +122,67 @@ export function createMcpServer<TRouter extends AnyRouter, Ctx>(
     return ctxPromise;
   }
 
+  const tasks =
+    options.tasks === undefined
+      ? undefined
+      : createTaskWiring<Ctx>(
+          options.tasks,
+          (tool, result) => toCallToolResult(result, hasOutputSchema(tool)),
+          () => {
+            if (ctx === undefined || options.tasks === undefined) return undefined;
+            const principal = options.tasks.principal(ctx);
+            return principal === undefined
+              ? undefined
+              : principalKey(normalizePrincipal(principal));
+          },
+        );
+
+  const info = { name: options.name, version: options.version };
+  const instance: McpServer | Server =
+    tasks === undefined
+      ? new Server(info, {
+          capabilities: { tools: { listChanged: false } },
+          ...(options.instructions !== undefined ? { instructions: options.instructions } : {}),
+        })
+      : new McpServer(info, {
+          extensions: [tasks.extension],
+          ...(options.instructions !== undefined ? { instructions: options.instructions } : {}),
+        });
+  const server = instance instanceof McpServer ? instance.server : instance;
+  if (instance instanceof McpServer) {
+    server.registerCapabilities({ tools: { listChanged: false } });
+  }
+
   server.setRequestHandler("tools/list", async () => {
     const currentCtx = await getContext();
     const tools = await registry.list(currentCtx);
     return { tools: tools.map(toMcpTool) };
   });
 
-  server.setRequestHandler("tools/call", async (request, ctx) => {
+  server.setRequestHandler("tools/call", async (request, sdkCtx) => {
     const currentCtx = await getContext();
     const name = request.params.name;
     const input = request.params.arguments ?? {};
     const progressToken = request.params._meta?.progressToken;
-    // Only relevant when the call succeeds (denied calls never reach the
-    // structured branch), so looking at the full definition set is safe.
-    const hasOutputSchema = registry
-      .definitions()
-      .some((d) => d.name === name && d.outputSchema !== undefined);
+
+    if (tasks !== undefined) {
+      // Policy-aware: hidden and unknown tools fall through to the normal
+      // NOT_FOUND result, never to a task or a capability error.
+      const def = await registry.resolve(name, currentCtx);
+      if (def?.task !== undefined) {
+        const outcome = await tasks.maybeCreateTask({ def, input, ctx: currentCtx, sdkCtx });
+        if (outcome !== undefined) return outcome as never;
+      }
+    }
 
     const result = await registry.call(name, input, currentCtx, {
       // Client cancellation surfaces here: the SDK aborts ctx.mcpReq.signal.
-      signal: ctx.mcpReq.signal,
+      signal: sdkCtx.mcpReq.signal,
       transport: transportInfo.transport,
       ...(progressToken !== undefined
         ? {
             onProgress: (event: { progress: number; total?: number; message?: string }) => {
-              void ctx.mcpReq
+              void sdkCtx.mcpReq
                 .notify({
                   method: "notifications/progress",
                   params: {
@@ -167,18 +215,21 @@ export function createMcpServer<TRouter extends AnyRouter, Ctx>(
         isError: true,
       };
     }
-    return toCallToolResult(result, hasOutputSchema);
+    // Only relevant when the call succeeds (denied calls never reach the
+    // structured branch), so looking at the full definition set is safe.
+    return toCallToolResult(result, hasOutputSchema(name));
   });
 
-  return {
+  const trpc: TrpcMcpServer<TRouter, Ctx> = {
     server,
     registry,
     transportInfo,
     async connect(transport) {
-      await server.connect(transport);
+      await instance.connect(transport);
     },
     async close() {
-      await server.close();
+      await instance.close();
     },
   };
+  return { trpc, instance };
 }

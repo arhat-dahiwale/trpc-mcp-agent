@@ -1,0 +1,226 @@
+/**
+ * The MCP Tasks extension wiring, kept in one file (DURABLE_TASKS.md).
+ *
+ * The wire protocol (capability advertisement, `tasks/get|update|cancel`,
+ * `-32021` for clients without the extension, `-32602` for unknown, expired
+ * and foreign tasks, 2026-07-28 only) is the SDK's `TasksExtension` from
+ * `@modelcontextprotocol/server/ext/tasks` (2.6.0, marked experimental).
+ * This file adapts our protocol-agnostic core `TaskStore` to the SDK's store
+ * interface and decides, per `tools/call`, whether a task is created.
+ *
+ * Verified against @modelcontextprotocol/server 2.6.0 type declarations and
+ * source: `TasksExtension(store, { principal })`, `ext.create(ctx, opts)`,
+ * `declaresTasksExtension(ctx)`, the SDK `TaskStore` (create/get/update/cancel
+ * with `{ principal }` access), `MissingRequiredClientCapabilityError`.
+ */
+
+import {
+  MissingRequiredClientCapabilityError,
+  type ServerContext,
+} from "@modelcontextprotocol/server";
+import {
+  declaresTasksExtension,
+  TASKS_EXTENSION_ID,
+  TasksExtension,
+  type CreateTaskParams as SdkCreateTaskParams,
+  type DetailedTask,
+  type Task,
+  type TaskAccess,
+  type TaskStore as SdkTaskStore,
+  type TaskToolResult,
+} from "@modelcontextprotocol/server/ext/tasks";
+import {
+  assertValidTtl,
+  normalizePrincipal,
+  principalKey,
+  type ProcedureType,
+  type TaskPrincipal,
+  type TaskStore,
+  type TaskView,
+  type ToolCallResult,
+  type ToolDefinition,
+} from "@trpc-mcp/core";
+import type { McpTasksOptions } from "./types.js";
+
+export const DEFAULT_TASK_TTL_MS = 60 * 60 * 1000;
+export const DEFAULT_TASK_POLL_INTERVAL_MS = 1000;
+
+type CallToolWireResult = {
+  content: Array<{ type: "text"; text: string }>;
+  structuredContent?: Record<string, unknown>;
+  isError?: boolean;
+};
+
+/** What the SDK stores in `context` for us: enough to run the tool later. */
+interface StoredContext {
+  tool: string;
+  toolType: ProcedureType;
+  input: unknown;
+  principal: TaskPrincipal;
+}
+
+function isStoredContext(value: unknown): value is StoredContext {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.tool === "string" &&
+    (v.toolType === "query" || v.toolType === "mutation") &&
+    typeof v.principal === "object" &&
+    v.principal !== null
+  );
+}
+
+/**
+ * Adapt a core `TaskStore` to the SDK's store interface. The SDK hands us
+ * the ownership key as `principal`; a missing principal never matches.
+ */
+export function toSdkTaskStore(
+  store: TaskStore,
+  renderResult: (tool: string, result: ToolCallResult) => CallToolWireResult,
+): SdkTaskStore {
+  const render = (view: TaskView): DetailedTask => {
+    const base = {
+      taskId: view.taskId,
+      createdAt: view.createdAt,
+      lastUpdatedAt: view.lastUpdatedAt,
+      ttlMs: view.ttlMs,
+      ...(view.pollIntervalMs !== undefined ? { pollIntervalMs: view.pollIntervalMs } : {}),
+      ...(view.statusMessage !== undefined ? { statusMessage: view.statusMessage } : {}),
+    };
+    if (view.status === "completed" && view.result !== undefined) {
+      return {
+        ...base,
+        status: "completed",
+        result: renderResult(view.tool, view.result),
+      } as DetailedTask;
+    }
+    if (view.status === "failed") {
+      const failure = view.failure ?? { code: -32603, message: "Task failed" };
+      return {
+        ...base,
+        status: "failed",
+        error: { code: failure.code, message: failure.message },
+      } as DetailedTask;
+    }
+    return { ...base, status: view.status } as DetailedTask;
+  };
+
+  return {
+    async create(params: SdkCreateTaskParams): Promise<Task> {
+      if (!isStoredContext(params.context) || params.principal === undefined) {
+        throw new Error("Task creation without a tool context or principal.");
+      }
+      const principal = normalizePrincipal(params.context.principal);
+      if (principalKey(principal) !== params.principal) {
+        throw new Error("Task principal does not match the request principal.");
+      }
+      const ttlMs = params.ttlMs ?? DEFAULT_TASK_TTL_MS;
+      assertValidTtl(ttlMs);
+      const view = await store.create({
+        tool: params.context.tool,
+        toolType: params.context.toolType,
+        input: params.context.input,
+        principal,
+        ttlMs,
+        ...(params.pollIntervalMs !== undefined ? { pollIntervalMs: params.pollIntervalMs } : {}),
+      });
+      return render(view) as Task;
+    },
+    async get(taskId: string, access?: TaskAccess): Promise<DetailedTask | undefined> {
+      if (access?.principal === undefined) return undefined;
+      const view = await store.get(taskId, access.principal);
+      return view === undefined ? undefined : render(view);
+    },
+    // `input_required` is out of scope: acknowledge known tasks, ignore the answers.
+    async update(taskId: string, _responses: unknown, access?: TaskAccess): Promise<boolean> {
+      if (access?.principal === undefined) return false;
+      return store.exists(taskId, access.principal);
+    },
+    async cancel(taskId: string, access?: TaskAccess): Promise<boolean> {
+      if (access?.principal === undefined) return false;
+      return store.cancel(taskId, access.principal);
+    },
+  };
+}
+
+/** Per-connection task wiring: the SDK extension plus the `tools/call` decision. */
+export interface TaskWiring<Ctx> {
+  extension: TasksExtension;
+  /**
+   * Decide how a `tools/call` for `def` runs. Returns a task handle, throws
+   * `-32021`, or returns `undefined` to run the call normally.
+   */
+  maybeCreateTask(args: {
+    def: ToolDefinition;
+    input: unknown;
+    ctx: Ctx;
+    sdkCtx: ServerContext;
+  }): Promise<TaskToolResult | CallToolWireResult | undefined>;
+}
+
+const missingCapability = (tool: string): MissingRequiredClientCapabilityError =>
+  new MissingRequiredClientCapabilityError(
+    { requiredCapabilities: { extensions: { [TASKS_EXTENSION_ID]: {} } } },
+    `Tool "${tool}" runs as a task and requires the "${TASKS_EXTENSION_ID}" extension on a 2026-07-28 request`,
+  );
+
+const anonymousTaskResult = (): CallToolWireResult => ({
+  content: [
+    {
+      type: "text",
+      text: JSON.stringify({
+        code: "UNAUTHORIZED",
+        message: "Sign in to run this tool as a task.",
+      }),
+    },
+  ],
+  isError: true,
+});
+
+export function createTaskWiring<Ctx>(
+  options: McpTasksOptions<Ctx>,
+  renderResult: (tool: string, result: ToolCallResult) => CallToolWireResult,
+  /** The caller's ownership key once the context is known (sync, as the SDK requires). */
+  currentOwnerKey: () => string | undefined,
+): TaskWiring<Ctx> {
+  const ttlMs = options.ttlMs ?? DEFAULT_TASK_TTL_MS;
+  assertValidTtl(ttlMs);
+  const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_TASK_POLL_INTERVAL_MS;
+  const extension = new TasksExtension(toSdkTaskStore(options.store, renderResult), {
+    principal: () => currentOwnerKey(),
+    defaultTtlMs: ttlMs,
+    defaultPollIntervalMs: pollIntervalMs,
+  });
+
+  return {
+    extension,
+    async maybeCreateTask({ def, input, ctx, sdkCtx }) {
+      if (def.task === undefined) return undefined;
+      if (!declaresTasksExtension(sdkCtx)) {
+        if (def.task === "required") throw missingCapability(def.name);
+        return undefined; // "optional": today's behaviour, the call waits
+      }
+      const rawPrincipal = options.principal(ctx);
+      if (rawPrincipal === undefined) {
+        return def.task === "required" ? anonymousTaskResult() : undefined;
+      }
+      const principal = normalizePrincipal(rawPrincipal);
+      const handle = await extension.create(sdkCtx, {
+        ttlMs,
+        pollIntervalMs,
+        context: {
+          tool: def.name,
+          toolType: def.type,
+          input: input as Record<string, unknown>,
+          principal: principal as unknown as Record<string, unknown>,
+        },
+      });
+      try {
+        await options.executor.submit(handle.taskId);
+      } catch {
+        // The task is durable; the reconciler re-submits unclaimed tasks.
+      }
+      return handle;
+    },
+  };
+}

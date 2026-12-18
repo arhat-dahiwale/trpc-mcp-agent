@@ -75,6 +75,28 @@ Note: the `mcp` fragment is injected on every call (progress is a no-op sink whe
 - `ctx.mcp.signal` is an `AbortSignal` linked to MCP cancellation and `timeoutMs`.
 - In the example backend, the procedure enqueues a BullMQ job, then polls Redis `progress:{jobId}` and forwards updates until completion.
 
+### Durable tasks (T2)
+
+```
+tools/call (2026-07-28, client declared io.modelcontextprotocol/tasks, tool has meta.mcp.task)
+  1. registry.resolve(name, ctx)            policy; hidden/unknown -> normal NOT_FOUND result
+  2. principal = tasks.principal(ctx)       JSON only; anonymous -> no task
+  3. TasksExtension.create -> store.create  durable before the response
+  4. executor.submit(taskId)                only the id travels; failure is repaired by the reconciler
+  5. CreateTaskResult (resultType: "task")
+
+runner (same or another process)
+  6. store.claim(taskId, lease)             once-only (no retries)
+  7. ctx = createTaskContext(principal)     never createContext; reload identity
+  8. registry.call(..., { awaitProcedure }) policy + tRPC middleware again; heartbeat carries progress and cancel
+  9. store.settle(taskId, lease, outcome)   compare-and-set from working
+reconciler: re-submit never-claimed tasks; settle expired leases failed "Task interrupted"; delete expired tasks
+```
+
+- Wire handling (`tasks/get|update|cancel`, `-32021`, `-32602`, era gating) is the SDK's `TasksExtension`; `packages/mcp/src/tasks.ts` adapts our `TaskStore` to the SDK store and is the only file that imports `ext/tasks`.
+- With tasks on, each serving unit is an SDK `McpServer` (required by the extension API) whose low-level `server` carries our `tools/*` handlers. The context is built before the server, because the extension reads the principal synchronously.
+- Core stays protocol-agnostic and dependency-free: stores `ToolCallResult`; mcp renders `CallToolResult` at read time.
+
 ## 6. Type inference strategy
 
 - Phase 1 to 5: runtime-correct with loose types.
