@@ -573,6 +573,49 @@ importers:
         specifier: ^4.0.0
         version: 4.6.7
 
+  packages/tasks-bullmq:
+    dependencies:
+      '@trpc-mcp/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@modelcontextprotocol/client':
+        specifier: 2.6.0
+        version: 2.6.0
+      '@modelcontextprotocol/server':
+        specifier: 2.6.0
+        version: 2.6.0
+      '@trpc-mcp/mcp':
+        specifier: workspace:*
+        version: link:../mcp
+      '@trpc/server':
+        specifier: 11.23.0
+        version: 11.23.0(@types/express@5.0.6)(next@16.1.1(@opentelemetry/api@1.10.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      bullmq:
+        specifier: 6.5.4
+        version: 6.5.4(ioredis@6.0.0(supports-color@7.2.0))
+      ioredis:
+        specifier: 6.0.0
+        version: 6.0.0(supports-color@7.2.0)
+      tsup:
+        specifier: 9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1)
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.10.1)(vite@8.3.5(@types/node@24.10.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      zod:
+        specifier: ^4.0.0
+        version: 4.6.7
+
   packages/test-utils:
     dependencies:
       '@trpc/server':

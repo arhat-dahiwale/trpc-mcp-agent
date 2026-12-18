@@ -17,9 +17,9 @@ Instructions for AI coding agents (Claude Code, Cursor, Codex, etc.) working in 
 
 - Monorepo: pnpm workspaces + Turborepo. Use `pnpm`, never `npm` or `yarn`.
 - Language: TypeScript strict. No `any` in public APIs. `unknown` plus narrowing is preferred.
-- Published packages: `packages/core`, `packages/mcp`, `packages/ai-sdk`, `packages/otel`.
+- Published packages: `packages/core`, `packages/mcp`, `packages/ai-sdk`, `packages/otel`, `packages/tasks-bullmq`.
 - Unpublished: `apps/landing`, `examples/*` (quickstart, stdio-demo, http-hono, http-express, http-next, bullmq-jobs), `packages/test-utils`. Planned: `apps/playground`, `apps/docs`, `examples/backend`.
-- Peer dependencies: `@trpc/server`, `zod`, `@modelcontextprotocol/server` (2.x; `@modelcontextprotocol/client` is a dev dependency for tests), `ai`. Do not move them to `dependencies`.
+- Peer dependencies: `@trpc/server`, `zod`, `@modelcontextprotocol/server` (2.x; `@modelcontextprotocol/client` is a dev dependency for tests), `ai`, `bullmq` (tasks-bullmq). Do not move them to `dependencies`.
 - Core must keep **zero runtime dependencies**.
 
 ## 3. Hard rules

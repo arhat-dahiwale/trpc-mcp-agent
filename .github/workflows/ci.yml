@@ -29,6 +29,14 @@ jobs:
   test:
     name: Test (node ${{ matrix.node }}, zod ${{ matrix.zod }})
     runs-on: ubuntu-latest
+    services:
+      # Redis-backed tests (tasks-bullmq, examples/bullmq-jobs) skip without it.
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6399:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     strategy:
       fail-fast: false
       matrix:

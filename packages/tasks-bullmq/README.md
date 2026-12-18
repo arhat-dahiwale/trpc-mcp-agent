@@ -1,0 +1,33 @@
+# @trpc-mcp/tasks-bullmq
+
+Restart-safe durable tasks for `@trpc-mcp/core`: a Redis `TaskStore` and a BullMQ `TaskExecutor`.
+
+```ts
+import IORedis from "ioredis";
+import { createHttpHandler } from "@trpc-mcp/mcp";
+import { createTaskRunner, createToolRegistry, startTaskReconciler } from "@trpc-mcp/core";
+import { BullMqTaskExecutor, RedisTaskStore } from "@trpc-mcp/tasks-bullmq";
+
+const redis = new IORedis(process.env.REDIS_URL!, { maxRetriesPerRequest: null });
+const store = new RedisTaskStore({ redis });
+const executor = new BullMqTaskExecutor({ connection: redis });
+
+// MCP server process: create tasks, repair missed submits and dead workers.
+const handler = createHttpHandler({
+  router, name: "app", version: "1.0.0", createContext,
+  tasks: { store, executor, principal: (ctx) => (ctx.user ? { id: ctx.user.id, tenantId: ctx.orgId } : undefined) },
+});
+startTaskReconciler({ store, executor });
+
+// Worker process: run tasks with a context rebuilt from the stored principal.
+const registry = createToolRegistry({ router, createContext });
+await executor.start(
+  createTaskRunner({ store, registry, createTaskContext: (p) => loadUserContext(p.id, p.tenantId) }),
+);
+```
+
+- The queue carries only `{ taskId }`; `jobId = taskId`, `attempts: 1`, `maxStalledCount: 0`.
+- `claim` is once-only: no task is ever run twice (D6). A worker that dies mid-task loses its lease and the reconciler settles the task `failed` ("Task interrupted").
+- State changes are Lua scripts using the Redis clock; expiry uses native key TTLs.
+- Run Redis with persistence (AOF or RDB). Single Redis instance only (not Redis Cluster).
+- Peer dependency: `bullmq` ^6. Any client with `eval` and `hgetall` (for example `ioredis`) works for the store.

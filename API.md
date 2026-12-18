@@ -253,6 +253,21 @@ interface McpServerOptions<TRouter, Ctx> {
 - `tasks/get`, `tasks/update` (acknowledge only), `tasks/cancel`: 2026-07-28 only (`-32601` on 2025-era); `-32021` without the extension; `-32602` for unknown, expired and foreign tasks (identical answers).
 - Without `tasks`, `meta.mcp.task` is ignored and the extension is not advertised.
 - Over stateless HTTP every poll is a new request: the owner is re-derived from that request's context.
+## `@trpc-mcp/tasks-bullmq` (T3)
+
+```ts
+class RedisTaskStore implements TaskStore {
+  constructor(o: { redis: RedisLike; prefix?: string; retentionMs?: number; createTaskId?: () => string });
+}
+interface RedisLike { eval(script, numKeys, ...args): Promise<unknown>; hgetall(key): Promise<Record<string, string>> }
+class BullMqTaskExecutor implements TaskExecutor {
+  constructor(o: { connection: ConnectionOptions; queueName?: string; prefix?: string; concurrency?: number; onError?: (e: Error) => void });
+}
+```
+- Store: one Redis hash per task (`{prefix}task:{id}`) plus a sorted set of working ids (`{prefix}working`). Each state change is a Lua script using the Redis clock, so claim/heartbeat/settle/cancel are atomic across processes. Native key expiry implements the TTL. Single instance only (the reconcile script reads undeclared keys).
+- Executor: job data `{ taskId }` only, `jobId = taskId` (a re-submit of a waiting task is a no-op), `attempts: 1`, `maxStalledCount: 0`, `removeOnComplete: true`.
+- Verified against bullmq 6.5.4, ioredis 6.0.0, Redis 8.10.2. Restart behaviour is covered by `packages/tasks-bullmq/test/restart.test.ts` (real processes, SIGKILL, optional Redis container restart).
+
 ## Error codes (sanitized)
 
 `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `TIMEOUT`, `CANCELLED`, `INTERNAL`

@@ -103,9 +103,9 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 **Exit:** contract tests cover create, poll, complete, fail, cancel (queued, running query, running mutation), expiry, wrong-principal access, `-32021`, and a client without the extension. ? (core `tasks.test.ts` 27, mcp `tasks.test.ts` 17 over HTTP both eras + stdio)
 
 ### T3: Redis and BullMQ
-- [ ] `@trpc-mcp/tasks-bullmq`
+- [x] `@trpc-mcp/tasks-bullmq` (Redis store with Lua scripts, BullMQ executor, restart test)
 
-**Exit:** after killing and restarting server and worker: queued task completes with the same ID; running query is not retried; interrupted mutation settles `failed`.
+**Exit:** after killing and restarting server and worker: queued task completes with the same ID; running query is not retried; interrupted mutation settles `failed`. ? (`restart.test.ts`: SIGKILL server + worker, Redis container restarted with AOF, same ids; query and mutation `failed` "Task interrupted", run counters stay at 1)
 
 ### T4: Demo and release
 - [ ] Folds into Phases 7 to 9

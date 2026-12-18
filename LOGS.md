@@ -488,3 +488,23 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 **Docs updated:** API.md, DATA.md, ARCHITECTURE.md, DURABLE_TASKS.md, PHASES.md.
 **Next steps:** T3 Redis/BullMQ.
 **Status:** completed
+---
+## Session 7: 2026-12-18 | Kiro (unattended overnight run) | T3 Redis and BullMQ
+**Goal:** New package `@trpc-mcp/tasks-bullmq` with restart-safe store and executor; T3 exit test.
+**Context read:** DURABLE_TASKS.md T3, bullmq 6.5.4 types (`Queue.add` opts `jobId/attempts/removeOnComplete/removeOnFail`, `WorkerOptions.maxStalledCount` default 1, `Worker.close(force?)`, `waitUntilReady`), ioredis 6.0.0 types (`eval(script, numkeys, ...args)`).
+**Work done:**
+- `RedisTaskStore`: Lua scripts for create/cancel/claim/heartbeat/settle/reconcile, Redis `TIME` as the shared clock, `PEXPIREAT` for TTL, working-id sorted set for the reconciler, task-id pattern check before any key is built.
+- `BullMqTaskExecutor`: `{ taskId }` payload, `jobId = taskId`, `attempts: 1`, `maxStalledCount: 0`.
+- Tests: `test/redis-store.test.ts` (6) and `test/restart.test.ts` (1, real child processes) with `describe.skipIf(!redisUp)`.
+- Redis: `docker run -d --name trpc-mcp-redis -p 6399:6379 redis:8-alpine redis-server --appendonly yes --appendfsync always` (Redis 8.10.2). The restart test also runs `docker restart` on it when `TASKS_REDIS_CONTAINER` is set.
+- CI: Redis service added to the test job. AGENTS.md package and peer lists, API.md section, package README, changeset, PHASES.md ticks.
+**Dependencies added/removed:** `@trpc-mcp/tasks-bullmq` peer `bullmq ^6.0.0`; dev `bullmq 6.5.4`, `ioredis 6.0.0` (both already in the workspace for examples/bullmq-jobs), `tsx 4.23.15`, MCP server/client 2.6.0, tRPC, zod (tests). No new packages in the lockfile beyond workspace links.
+**Verification:** tasks-bullmq typecheck, lint, test (7/7), build, check:publish (publint + attw clean). Restart test passed 3 runs in a row (~6-7 s each); Redis container StartedAt confirmed the restart happened inside the test window. No node processes left afterwards.
+**Unattended decisions:**
+- Store depends on a structural `RedisLike` (eval + hgetall), not on ioredis types: keeps the peer list to bullmq only.
+- `maxStalledCount: 0`: stalled jobs fail instead of re-running; `claim` refuses a second run anyway (D6).
+- Single-instance Redis only (reconcile reads undeclared keys): simplest correct choice; documented.
+- CI Redis service added: makes the Redis tests run in CI instead of skipping; reversible.
+**Problems / blockers:** none.
+**Next steps:** T4 examples and docs.
+**Status:** completed
