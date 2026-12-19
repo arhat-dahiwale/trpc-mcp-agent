@@ -21,8 +21,8 @@ export type {
 export { isZodV4Schema, zodToJsonSchema } from "./zod-adapter.js";
 export type { SchemaConversionOptions } from "./zod-adapter.js";
 
-export { introspectRouter } from "./introspect.js";
-export type { IntrospectedProcedure } from "./introspect.js";
+// introspectRouter (tRPC `_def` access) is internal: not exported, so a tRPC
+// internals change cannot become a breaking change of this package.
 
 export { defaultNameStrategy, MAX_TOOL_NAME_LENGTH, TOOL_NAME_PATTERN } from "./naming.js";
 export { pathMatchesGlob, pathMatchesGlobs } from "./glob.js";

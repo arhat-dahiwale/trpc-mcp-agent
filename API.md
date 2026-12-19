@@ -87,7 +87,9 @@ function resolveToolRegistry(source: ToolSource<TRouter, Ctx>): ToolRegistry<TRo
 The adapters' options extend `ToolSource`: either registry options or a prebuilt `registry` (for example one wrapped with `withTracing`), never both.
 
 ### Other exports
-`introspectRouter(router)` (the only reader of tRPC `_def`), `defaultNameStrategy`, `MAX_TOOL_NAME_LENGTH`, `TOOL_NAME_PATTERN`, `pathMatchesGlob`, `pathMatchesGlobs`, `deriveAnnotations`, `sanitizeError`, `ToolRegistryError`, `isZodV4Schema`. These are public but low-level; signatures follow the source in `packages/core/src`.
+
+`introspectRouter` is internal (not exported since run 2): it is the only reader of tRPC `_def`. Use `registry.definitions()` for tool metadata.
+`defaultNameStrategy`, `MAX_TOOL_NAME_LENGTH`, `TOOL_NAME_PATTERN`, `pathMatchesGlob`, `pathMatchesGlobs`, `deriveAnnotations`, `sanitizeError`, `ToolRegistryError`, `isZodV4Schema`. These are public but low-level; signatures follow the source in `packages/core/src`.
 
 ### `McpMeta`
 Type for `initTRPC.meta<McpMeta>()`. See DATA.md. Procedures have no description of their own in tRPC v11 (there is no `.description()` builder); the tool description comes from `meta.mcp.description` only.
