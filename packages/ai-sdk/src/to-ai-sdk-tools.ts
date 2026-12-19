@@ -1,5 +1,5 @@
-import { createToolRegistry } from "@trpc-mcp/core";
-import type { CallOptions, RegistryOptions, TransportInfo } from "@trpc-mcp/core";
+import { resolveToolRegistry } from "@trpc-mcp/core";
+import type { CallOptions, ToolSource, TransportInfo } from "@trpc-mcp/core";
 import { jsonSchema, tool } from "ai";
 import type { ToolSet } from "ai";
 import type { AnyRouter } from "@trpc/server";
@@ -11,15 +11,12 @@ import type { AnyRouter } from "@trpc/server";
  * worker, a CLI). For per-request tools (a chat endpoint), call
  * `toAiSdkTools` per request with `createContext` reading the request.
  */
-export interface AiSdkToolsOptions<TRouter extends AnyRouter, Ctx> extends RegistryOptions<
-  TRouter,
-  Ctx
-> {
+export type AiSdkToolsOptions<TRouter extends AnyRouter, Ctx> = ToolSource<TRouter, Ctx> & {
   /** Use this context instead of calling createContext. */
   context?: Ctx;
   /** Receives progress events emitted via ctx.mcp.progress. */
   onProgress?: (event: { progress: number; total?: number; message?: string }) => void;
-}
+};
 
 const AI_SDK_TRANSPORT: TransportInfo = { transport: "ai-sdk" };
 
@@ -43,7 +40,7 @@ const AI_SDK_TRANSPORT: TransportInfo = { transport: "ai-sdk" };
 export async function toAiSdkTools<TRouter extends AnyRouter, Ctx>(
   options: AiSdkToolsOptions<TRouter, Ctx>,
 ): Promise<ToolSet> {
-  const registry = createToolRegistry<TRouter, Ctx>(options);
+  const registry = resolveToolRegistry<TRouter, Ctx>(options);
   const ctx = options.context ?? (await options.createContext(AI_SDK_TRANSPORT));
   const visible = await registry.list(ctx);
   const { onProgress } = options;

@@ -28,7 +28,7 @@ export const registryOptions = {
   policy,
 };
 
-// Traced (no-op without a tracer provider). Used by the playground REST
-// routes and the task worker. The MCP handler and the chat build their own
-// registries internally, so their calls are not traced (see reports/run-1/API_REVIEW.md).
+// Traced (no-op without a tracer provider) and shared by every transport:
+// MCP over HTTP, the AI SDK chat, the playground REST routes and the task
+// worker all call through it, so every tool call produces a span.
 export const registry = withTracing(createToolRegistry<AppRouter, AppContext>(registryOptions));

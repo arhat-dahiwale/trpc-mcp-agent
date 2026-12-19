@@ -1,5 +1,5 @@
 import { serveStdio as serveSdkStdio } from "@modelcontextprotocol/server/stdio";
-import type { TransportInfo } from "@trpc-mcp/core";
+import { resolveToolRegistry, type TransportInfo } from "@trpc-mcp/core";
 import type { AnyRouter } from "@trpc/server";
 import type { McpServerOptions } from "./types.js";
 import { buildMcpServer } from "./server.js";
@@ -21,10 +21,15 @@ export async function serveStdio<TRouter extends AnyRouter, Ctx>(
   options: McpServerOptions<TRouter, Ctx>,
 ): Promise<void> {
   const info: TransportInfo = { transport: "stdio", env: process.env };
+  const registry = resolveToolRegistry<TRouter, Ctx>(options);
   const handle = serveSdkStdio(async () => {
-    const prebuilt =
-      options.tasks !== undefined ? { context: await options.createContext(info) } : undefined;
-    return buildMcpServer(options, info, prebuilt).instance;
+    // With tasks, build the context first: the SDK reads the task principal
+    // synchronously when it serves tasks/get, update and cancel.
+    const context = options.tasks !== undefined ? await options.createContext(info) : undefined;
+    return buildMcpServer(options, info, {
+      registry,
+      ...(context !== undefined ? { context } : {}),
+    }).instance;
   });
 
   const shutdown = (): void => {

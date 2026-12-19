@@ -11,6 +11,12 @@ import IORedis from "ioredis";
 import { io as ioClient } from "socket.io-client";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { TasksClientExtension } from "@modelcontextprotocol/client/ext/tasks";
+import { trace } from "@opentelemetry/api";
+import {
+  InMemorySpanExporter,
+  SimpleSpanProcessor,
+  TracerProvider,
+} from "@opentelemetry/sdk-trace";
 
 const DATABASE_URL =
   process.env.DATABASE_URL ?? "postgres://trpcmcp:trpcmcp-local-dev@127.0.0.1:5439/trpcmcp";
@@ -76,8 +82,16 @@ async function api(role: string, path: string, init: RequestInit = {}) {
   });
 }
 
+// Registered before the backend modules are imported (dynamically, below):
+// @trpc-mcp/otel resolves its own @opentelemetry/api copy, which only sees a
+// provider that is already registered when it asks for a tracer.
+const spans = new InMemorySpanExporter();
+
 beforeAll(async () => {
   if (!up) return;
+  trace.setGlobalTracerProvider(
+    new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter: spans })] }),
+  );
   const { runMigrations } = await import("../src/migrate.js");
   const { seed } = await import("../src/seed.js");
   await runMigrations();
@@ -227,6 +241,11 @@ describe.skipIf(!up)("demo backend", () => {
       );
       try {
         expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual(tools);
+        const search = await client.callTool({
+          name: "notes_search",
+          arguments: { query: "pricing" },
+        });
+        expect(search.isError).toBeUndefined();
         if (role === "admin") {
           const outcome = await tasks.callTool({
             name: "reports_generate",
@@ -319,5 +338,24 @@ describe.skipIf(!up)("demo backend", () => {
       })
     ).text();
     expect(viewer).toContain("not available for your role");
+  });
+});
+
+describe.skipIf(!up)("demo backend tracing", () => {
+  it("traces MCP, chat, playground and task-worker calls through the shared registry", () => {
+    const calls = spans.getFinishedSpans().filter((s) => s.name === "trpc-mcp.tool.call");
+    const tools = (transport: string) =>
+      calls
+        .filter((s) => s.attributes["trpc_mcp.transport"] === transport)
+        .map((s) => s.attributes["trpc_mcp.tool.name"]);
+    // MCP over HTTP (the notes_search call in the MCP test).
+    expect(tools("http")).toContain("notes_search");
+    // AI SDK chat (the scripted model calls notes_search).
+    expect(tools("ai-sdk")).toContain("notes_search");
+    expect(tools("playground")).toContain("notes_create");
+    // The in-process worker running reports_generate tasks.
+    expect(tools("task")).toContain("reports_generate");
+    // Tool I/O is not recorded by default.
+    expect(calls.every((s) => s.attributes["trpc_mcp.io.input"] === undefined)).toBe(true);
   });
 });

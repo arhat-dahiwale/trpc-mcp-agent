@@ -76,6 +76,15 @@ type DotToUnderscore<S extends string>;  // default naming strategy at the type 
 - `mcpProcedure()` is an identity function at runtime. It brands the procedure's type because tRPC v11 does not keep `.meta()` literals in the router type (see ARCHITECTURE.md section 6). Exposure must still be declared with `meta.mcp.expose`.
 - `callTool()` rejects unknown or hidden names and wrong inputs at compile time and otherwise delegates to `registry.call`. No-input procedures take an explicit `undefined`.
 
+### `ToolSource` and `resolveToolRegistry`
+```ts
+type ToolSource<TRouter, Ctx> =
+  | (RegistryOptions<TRouter, Ctx> & { registry?: never })
+  | { registry: ToolRegistry<TRouter, Ctx>; createContext: RegistryOptions<TRouter, Ctx>["createContext"] };
+function resolveToolRegistry(source: ToolSource<TRouter, Ctx>): ToolRegistry<TRouter, Ctx>;
+```
+The adapters' options extend `ToolSource`: either registry options or a prebuilt `registry` (for example one wrapped with `withTracing`), never both.
+
 ### Other exports
 `introspectRouter(router)` (the only reader of tRPC `_def`), `defaultNameStrategy`, `MAX_TOOL_NAME_LENGTH`, `TOOL_NAME_PATTERN`, `pathMatchesGlob`, `pathMatchesGlobs`, `deriveAnnotations`, `sanitizeError`, `ToolRegistryError`, `isZodV4Schema`. These are public but low-level; signatures follow the source in `packages/core/src`.
 
@@ -100,16 +109,18 @@ function createHttpHandler<TRouter extends AnyRouter, Ctx>(
   opts: HttpHandlerOptions<TRouter, Ctx>
 ): (req: Request) => Promise<Response>;
 
-interface McpServerOptions<TRouter, Ctx> extends RegistryOptions<TRouter, Ctx> {
+// Tools come from a router (the adapter builds the registry) or a prebuilt registry.
+type McpServerOptions<TRouter, Ctx> = ToolSource<TRouter, Ctx> & {
   name: string;
   version: string;
   instructions?: string;
-}
+  tasks?: McpTasksOptions<Ctx>;
+};
 
-interface HttpHandlerOptions<TRouter, Ctx> extends McpServerOptions<TRouter, Ctx> {
+type HttpHandlerOptions<TRouter, Ctx> = McpServerOptions<TRouter, Ctx> & {
   /** Silence the "context factory ignores auth" creation warning. */
   suppressAuthWarning?: boolean;
-}
+};
 
 interface TrpcMcpServer<TRouter, Ctx> {
   readonly server: Server;        // low-level MCP SDK server
@@ -120,6 +131,7 @@ interface TrpcMcpServer<TRouter, Ctx> {
 }
 ```
 
+- **Registry source** (all three entry points and `toAiSdkTools`): pass registry options (`router`, `policy`, `include`, ...) and the adapter builds the registry, or pass `registry` (for example `withTracing(createToolRegistry(...))`) and it is used as is. The two are exclusive at the type level; `createContext` is required either way. `createHttpHandler` and `serveStdio` build the registry once, not per request.
 - `createMcpServer` returns the connected-wrapped low-level SDK `Server`; pass it any MCP SDK transport (stdio, in-memory, Streamable HTTP). A hand-connected server serves the 2025 era only; use `serveStdio` / `createHttpHandler` to serve 2026-07-28 as well. The package's peer dependency is `@modelcontextprotocol/server` ^2.6.0. The context is built once per connection via `createContext` (create a fresh server per HTTP request for per-request contexts).
 - `serveStdio` runs the SDK's `serveStdio` (era chosen from the connection's opening exchange: 2026-07-28 or the 2025 `initialize` handshake; one server and one context per connection), installs SIGINT/SIGTERM shutdown, and writes nothing to stdout (protocol channel only).
 - `createHttpHandler` returns a fetch-style handler built on the SDK's `createMcpHandler` (`@modelcontextprotocol/server` 2.6.0), which serves **both protocol eras from one endpoint**: the 2026-07-28 revision (per-request `_meta` envelope, no `initialize`) and 2025-era clients through the SDK's stateless legacy fallback. A fresh server per request; context per request from `info.request` headers. Runs unchanged on Node, Bun, Deno, Hono, Next.js Route Handlers, Cloudflare Workers. Clients must send `Accept: application/json, text/event-stream`. `GET` and `DELETE` are answered **405** by the handler itself (stateless mode has no session for an SSE stream to attach to or to terminate — and the SDK would otherwise open a never-completing SSE stream on `GET`; 405 is explicitly allowed by the MCP spec for servers without GET streams). Sessions (stateful mode) are out of scope for v0.x. The handler warns at creation when the context factory appears to ignore authentication (source heuristic; silence with `suppressAuthWarning`).
@@ -144,7 +156,7 @@ interface TrpcMcpServer<TRouter, Ctx> {
 
 ```ts
 async function toAiSdkTools<TRouter extends AnyRouter, Ctx>(
-  opts: RegistryOptions<TRouter, Ctx> & {
+  opts: ToolSource<TRouter, Ctx> & {
     /** Use this context instead of calling createContext. */
     context?: Ctx;
     /** Receives progress events emitted via ctx.mcp.progress. */

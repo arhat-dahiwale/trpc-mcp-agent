@@ -139,6 +139,22 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 - [ ] Publish with provenance (workflow ready; pack + publish --dry-run pass for all 5 packages; human publishes)
 - [ ] Announce (GitHub release, MCP and tRPC communities) - draft in docs/ANNOUNCE.md; human posts
 
+## Hardening (run 2, before release)
+Report: [`reports/run-2/OVERNIGHT.md`](./reports/run-2/OVERNIGHT.md), security: [`reports/run-2/SECURITY_REVIEW.md`](./reports/run-2/SECURITY_REVIEW.md).
+- [x] 1a. Adapters accept a prebuilt `registry` (API review finding 1); demo traces MCP and chat calls
+- [ ] 1b. `ToolCallResult` discriminated on `ok` (finding 2)
+- [ ] 1c. Remove `meta.mcp.longRunning` (finding 3)
+- [ ] 1d. `introspectRouter` off the package root (finding 4)
+- [ ] 1e. `createHttpHandler` explicit `auth` option, regex warning removed (finding 6)
+- [ ] 1f. Per-call context for `toAiSdkTools` + warnings (finding 7)
+- [ ] 1g. Finding 9 deferred; freeze list rewritten
+- [ ] 2. MCP SDK pinned to `~2.6.0`; peer matrix re-run
+- [ ] 3. `pnpm ci:linux`: Node 20 and 22 on Linux with real Redis and Postgres
+- [ ] 4. `pnpm smoke:tarballs`: clean-room install of the packed packages
+- [ ] 5. 2026-07-28 client and cross-user task tests for the Hono, Express and Next examples
+- [ ] 6. Security review with negative tests
+- [ ] 7. Docs match the code; optional real chat model; CONTRIBUTING, SECURITY, issue templates
+
 ## Backlog
 - tRPC subscriptions
 - MCP resources and prompts helpers

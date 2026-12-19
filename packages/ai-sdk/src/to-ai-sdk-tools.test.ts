@@ -247,3 +247,27 @@ describe("toAiSdkTools and durable task modes", () => {
     expect(await execute({}, { toolCallId: "1", messages: [] })).toBe("ran");
   });
 });
+
+describe("toAiSdkTools with a prebuilt registry", () => {
+  it("lists and calls through the given registry", async () => {
+    const { createToolRegistry } = await import("@trpc-mcp/core");
+    const base = createToolRegistry<TestRouter, TestContext>({
+      router: testRouter,
+      createContext: () => testContexts.member(),
+    });
+    const calls: string[] = [];
+    const tools = await toAiSdkTools<TestRouter, TestContext>({
+      registry: {
+        ...base,
+        async call(name, input, ctx, opts) {
+          calls.push(`${opts?.transport ?? "?"}:${name}`);
+          return base.call(name, input, ctx, opts);
+        },
+      },
+      createContext: () => testContexts.member(),
+    });
+    const execute = tools.notes_search?.execute as (input: unknown, o: object) => Promise<unknown>;
+    await execute({ query: "pricing" }, { toolCallId: "1", messages: [] });
+    expect(calls).toEqual(["ai-sdk:notes_search"]);
+  });
+});

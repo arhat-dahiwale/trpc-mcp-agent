@@ -1,10 +1,11 @@
 import { McpServer, Server, type Tool } from "@modelcontextprotocol/server";
 import {
-  createToolRegistry,
   principalKey,
   normalizePrincipal,
+  resolveToolRegistry,
   type ToolCallResult,
   type ToolDefinition,
+  type ToolRegistry,
   type TransportInfo,
 } from "@trpc-mcp/core";
 import type { AnyRouter } from "@trpc/server";
@@ -101,14 +102,17 @@ export function createMcpServer<TRouter extends AnyRouter, Ctx>(
 export function buildMcpServer<TRouter extends AnyRouter, Ctx>(
   options: McpServerOptions<TRouter, Ctx>,
   transportInfo: TransportInfo,
-  prebuilt?: { context: Ctx },
+  prebuilt: { context?: Ctx; registry?: ToolRegistry<TRouter, Ctx> } = {},
 ): { trpc: TrpcMcpServer<TRouter, Ctx>; instance: McpServer | Server } {
-  const registry = createToolRegistry<TRouter, Ctx>(options);
+  // Entry points that build many servers (one per HTTP request) resolve the
+  // registry once and pass it in; introspection and schema conversion are
+  // not repeated per request.
+  const registry = prebuilt.registry ?? resolveToolRegistry<TRouter, Ctx>(options);
   const hasOutputSchema = (name: string): boolean =>
     registry.definitions().some((d) => d.name === name && d.outputSchema !== undefined);
 
   // One context per connection: prebuilt, or built lazily on first use.
-  let ctx: Ctx | undefined = prebuilt?.context;
+  let ctx: Ctx | undefined = prebuilt.context;
   let ctxPromise: Promise<Ctx> | undefined;
   async function getContext(): Promise<Ctx> {
     if (ctx !== undefined) return ctx;

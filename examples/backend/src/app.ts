@@ -26,7 +26,7 @@ import { auth } from "./auth.js";
 import { demoModel } from "./chat-model.js";
 import { contextFromHeaders, taskPrincipal, type AppContext } from "./context.js";
 import { pool } from "./db/client.js";
-import { redis, registry, registryOptions, taskExecutor, taskStore } from "./infra.js";
+import { redis, registry, taskExecutor, taskStore } from "./infra.js";
 import { appRouter, type AppRouter } from "./router.js";
 import {
   latencyStats,
@@ -104,8 +104,9 @@ export function createApp(events: AppEvents): Express {
   // Better Auth reads the raw body itself: mount before express.json().
   app.all("/api/auth/{*splat}", toNodeHandler(auth));
 
+  // The shared, traced registry: MCP calls produce trpc-mcp.tool.call spans.
   const mcpHandler = createHttpHandler<AppRouter, AppContext>({
-    ...registryOptions,
+    registry,
     name: "trpc-mcp-demo",
     version: "0.1.0",
     instructions:
@@ -278,7 +279,11 @@ export function createApp(events: AppEvents): Express {
     handle(async (req, res, ctx) => {
       if (!requireOrg(ctx, res)) return;
       const messages = ((req.body ?? {}) as { messages?: UIMessage[] }).messages ?? [];
-      const tools = await toAiSdkTools<AppRouter, AppContext>({ ...registryOptions, context: ctx });
+      // Per request, from the shared traced registry: chat calls are traced too.
+      const tools = await toAiSdkTools<AppRouter, AppContext>({
+        registry,
+        createContext: () => ctx,
+      });
       const organizationId = ctx.organizationId;
       const result = streamText({
         model: demoModel,

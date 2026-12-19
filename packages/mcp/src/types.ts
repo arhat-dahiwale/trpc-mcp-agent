@@ -1,11 +1,11 @@
 import type { Server, Transport } from "@modelcontextprotocol/server";
 import type { AnyRouter } from "@trpc/server";
 import type {
-  RegistryOptions,
   TaskExecutor,
   TaskPrincipal,
   TaskStore,
   ToolRegistry,
+  ToolSource,
   TransportInfo,
 } from "@trpc-mcp/core";
 
@@ -32,12 +32,14 @@ export interface McpTasksOptions<Ctx> {
 }
 
 /**
- * Options for the MCP adapter: the registry options plus server identity.
+ * Options for the MCP adapter: where the tools come from (a router with
+ * registry options, or a prebuilt `registry`) plus the server identity.
  */
-export interface McpServerOptions<TRouter extends AnyRouter, Ctx> extends RegistryOptions<
-  TRouter,
-  Ctx
-> {
+export type McpServerOptions<TRouter extends AnyRouter, Ctx> = ToolSource<TRouter, Ctx> &
+  McpServerIdentity<Ctx>;
+
+/** Server identity and features shared by every MCP entry point. */
+export interface McpServerIdentity<Ctx> {
   /** Server name reported during `initialize`. */
   name: string;
   /** Server version reported during `initialize`. */

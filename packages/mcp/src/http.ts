@@ -1,19 +1,17 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
+import { resolveToolRegistry } from "@trpc-mcp/core";
 import type { AnyRouter } from "@trpc/server";
 import type { McpServerOptions } from "./types.js";
 import { buildMcpServer } from "./server.js";
 
-export interface HttpHandlerOptions<TRouter extends AnyRouter, Ctx> extends McpServerOptions<
-  TRouter,
-  Ctx
-> {
+export type HttpHandlerOptions<TRouter extends AnyRouter, Ctx> = McpServerOptions<TRouter, Ctx> & {
   /**
    * The handler warns on creation when the context factory looks like it
    * ignores authentication (a source-code heuristic, not a guarantee).
    * Set to true to silence that warning.
    */
   suppressAuthWarning?: boolean;
-}
+};
 
 function looksLikeItReadsAuth(fn: (...args: never[]) => unknown): boolean {
   try {
@@ -59,6 +57,9 @@ export function createHttpHandler<TRouter extends AnyRouter, Ctx>(
     );
   }
 
+  // Built once: introspection and schema conversion do not run per request.
+  const registry = resolveToolRegistry<TRouter, Ctx>(options);
+
   // One factory serves both eras; it runs once per HTTP request.
   const handler = createMcpHandler(async (rc) => {
     // `requestInfo` is the HTTP request being served. The fallback only
@@ -68,9 +69,11 @@ export function createHttpHandler<TRouter extends AnyRouter, Ctx>(
     const info = { transport: "http", request } as const;
     // With tasks, build the context first: the task principal must be known
     // synchronously when the SDK serves tasks/get, update and cancel.
-    const prebuilt =
-      options.tasks !== undefined ? { context: await options.createContext(info) } : undefined;
-    return buildMcpServer(options, info, prebuilt).instance;
+    const context = options.tasks !== undefined ? await options.createContext(info) : undefined;
+    return buildMcpServer(options, info, {
+      registry,
+      ...(context !== undefined ? { context } : {}),
+    }).instance;
   });
 
   return async (request: Request): Promise<Response> => {

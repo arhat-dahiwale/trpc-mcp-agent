@@ -6,8 +6,8 @@
  * middleware, auth, and validation behave exactly as for human clients.
  */
 
-export { createToolRegistry } from "./registry.js";
-export type { ToolRegistry } from "./registry.js";
+export { createToolRegistry, resolveToolRegistry } from "./registry.js";
+export type { ToolRegistry, ToolSource } from "./registry.js";
 
 export { mcpProcedure } from "./typing.js";
 export { callTool } from "./call-tool.js";

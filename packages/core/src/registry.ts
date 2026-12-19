@@ -48,6 +48,30 @@ export interface ToolRegistry<TRouter = unknown, Ctx = unknown> {
 }
 
 /**
+ * Where an adapter gets its tools: registry options (the adapter builds the
+ * registry) or a prebuilt `registry`, for example one wrapped with
+ * `withTracing`. A prebuilt registry already carries its router, policy and
+ * naming, so those options cannot be passed alongside it. `createContext` is
+ * needed either way: adapters build contexts, registries do not.
+ */
+export type ToolSource<TRouter, Ctx> =
+  | (RegistryOptions<TRouter, Ctx> & { registry?: never })
+  | ({
+      /** A registry from `createToolRegistry`, possibly wrapped (`withTracing`). */
+      registry: ToolRegistry<TRouter, Ctx>;
+    } & Pick<RegistryOptions<TRouter, Ctx>, "createContext"> & {
+        [K in Exclude<keyof RegistryOptions<TRouter, Ctx>, "createContext">]?: never;
+      });
+
+/** The registry an adapter should use: the prebuilt one, or one built from the options. */
+export function resolveToolRegistry<TRouter extends AnyRouter, Ctx>(
+  source: ToolSource<TRouter, Ctx>,
+): ToolRegistry<TRouter, Ctx> {
+  if (source.registry !== undefined) return source.registry;
+  return createToolRegistry<TRouter, Ctx>(source as RegistryOptions<TRouter, Ctx>);
+}
+
+/**
  * Build a tool registry from a tRPC router.
  *
  * Only procedures with `meta.mcp.expose === true` become tools. Name
