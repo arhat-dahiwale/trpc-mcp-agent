@@ -13,7 +13,7 @@
 import { Readable } from "node:stream";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { toAiSdkTools } from "@trpc-mcp/ai-sdk";
-import { principalKey, type ToolRegistry } from "@trpc-mcp/core";
+import { principalKey, TaskQuotaExceededError, type ToolRegistry } from "@trpc-mcp/core";
 import { createHttpHandler } from "@trpc-mcp/mcp";
 import { convertToModelMessages, stepCountIs, streamText, type UIMessage } from "ai";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
@@ -253,14 +253,24 @@ export function createApp(events: AppEvents): Express {
         res.status(404).json({ error: "Tool not found." });
         return;
       }
-      const task = await taskStore.create({
-        tool: def.name,
-        toolType: def.type,
-        input: body.input ?? {},
-        principal,
-        ttlMs: 60 * 60 * 1000,
-        pollIntervalMs: 500,
-      });
+      let task: Awaited<ReturnType<typeof taskStore.create>>;
+      try {
+        task = await taskStore.create({
+          tool: def.name,
+          toolType: def.type,
+          input: body.input ?? {},
+          principal,
+          ttlMs: 60 * 60 * 1000,
+          pollIntervalMs: 500,
+        });
+      } catch (error) {
+        // The per-user quota (10 working tasks by default): a fixed, safe message.
+        if (error instanceof TaskQuotaExceededError) {
+          res.status(429).json({ error: error.message });
+          return;
+        }
+        throw error;
+      }
       await taskExecutor.submit(task.taskId).catch(() => undefined); // the reconciler retries
       res.status(202).json(task);
     }),

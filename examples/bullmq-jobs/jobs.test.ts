@@ -37,8 +37,10 @@ let infra: TaskInfra | undefined;
 
 afterAll(async () => {
   if (infra === undefined) return;
-  const keys = await infra.redis.keys(`*${tag}*`);
-  if (keys.length > 0) await infra.redis.del(...keys);
+  // SCAN, not KEYS: KEYS blocks Redis while it walks every key.
+  for await (const keys of infra.redis.scanStream({ match: `*${tag}*`, count: 500 })) {
+    if ((keys as string[]).length > 0) await infra.redis.unlink(...(keys as string[]));
+  }
   await infra.close();
 });
 

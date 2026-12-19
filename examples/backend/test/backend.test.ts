@@ -114,11 +114,15 @@ beforeAll(async () => {
   shutdown = async () => {
     await backend.close();
     await infra.taskExecutor.stop();
-    const keys = await infra.redis.keys(`${process.env.TASKS_PREFIX}*`);
-    const bull = await infra.redis.keys(
+    // SCAN, not KEYS: KEYS blocks Redis while it walks every key.
+    for (const match of [
+      `${process.env.TASKS_PREFIX}*`,
       `bull:${(process.env.TASKS_PREFIX ?? "").replace(/[^A-Za-z0-9_-]/g, "_")}*`,
-    );
-    if (keys.length + bull.length > 0) await infra.redis.del(...keys, ...bull);
+    ]) {
+      for await (const keys of infra.redis.scanStream({ match, count: 500 })) {
+        if ((keys as string[]).length > 0) await infra.redis.unlink(...(keys as string[]));
+      }
+    }
     infra.redis.disconnect();
     const { pool } = await import("../src/db/client.js");
     await pool.end();

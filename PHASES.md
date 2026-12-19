@@ -158,7 +158,7 @@ Report: [`reports/run-2/OVERNIGHT.md`](./reports/run-2/OVERNIGHT.md), security: 
 ## Final run (run 3, before release)
 Report: [`reports/run-3/OVERNIGHT.md`](./reports/run-3/OVERNIGHT.md).
 - [x] 1. `docker compose up --build` and the Playwright E2E suite: no regression from run 2 (5/5; MCP endpoint checked with the SDK client); a first-load flake fixed with a warm-up step
-- [ ] 2. Per-principal task quota in both stores; Redis reconcile in bounded ZSCAN batches; README "Known limitations"
+- [x] 2. Per-principal task quota in both stores (default 10, `TOO_MANY_REQUESTS`); Redis reconcile in bounded ZSCAN batches (20,000 tasks: longest script 12 ms, was 135 ms); README "Known limitations"
 - [ ] 3. Node 22+ (engines, CI, `ci:linux`, docs, landing page, peer-matrix text)
 - [ ] 4. PHASES.md, API.md and the docs site match the code
 

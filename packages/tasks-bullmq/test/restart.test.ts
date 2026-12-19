@@ -16,7 +16,7 @@ import { resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { TasksClientExtension } from "@modelcontextprotocol/client/ext/tasks";
-import { connect, redisAvailable } from "./redis.js";
+import { connect, deleteMatching, redisAvailable } from "./redis.js";
 
 const up = await redisAvailable();
 const prefix = `restart-${globalThis.crypto.randomUUID().slice(0, 8)}:`;
@@ -27,10 +27,8 @@ afterAll(async () => {
   for (const child of children) child.kill("SIGKILL");
   if (!up) return;
   const redis = connect();
-  const keys = await redis.keys(`*${prefix.replace(/[^A-Za-z0-9_-]/g, "_")}*`);
-  const own = await redis.keys(`${prefix}*`);
-  const all = [...keys, ...own];
-  if (all.length > 0) await redis.del(...all);
+  await deleteMatching(redis, `*${prefix.replace(/[^A-Za-z0-9_-]/g, "_")}*`);
+  await deleteMatching(redis, `${prefix}*`);
   redis.disconnect();
 });
 

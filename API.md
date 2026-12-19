@@ -58,7 +58,7 @@ interface RegistryOptions<TRouter, Ctx> {
 - `call` re-checks policy before invoking (list filtering alone is not security).
 - Input is validated by the procedure's own Zod parser through the tRPC caller (`router.createCaller(ctx)`, verified equivalent to `t.createCallerFactory(router)(ctx)` in tRPC 11.23.0).
 - The registry injects an `mcp` fragment (`{ progress, signal }`) into the context of every call; procedures observe `ctx.mcp.signal` and report via `ctx.mcp.progress`.
-- Errors are sanitized: `TRPCError` codes the developer throws intentionally (BAD_REQUEST, PARSE, UNPROCESSABLE_CONTENT, PAYLOAD_TOO_LARGE, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, TIMEOUT, CLIENT_CLOSED_REQUEST) keep their message; everything else becomes `INTERNAL` with a generic message. Stacks and causes never cross the boundary.
+- Errors are sanitized: `TRPCError` codes the developer throws intentionally (BAD_REQUEST, PARSE, UNPROCESSABLE_CONTENT, PAYLOAD_TOO_LARGE, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, TIMEOUT, CLIENT_CLOSED_REQUEST, TOO_MANY_REQUESTS) keep their message; everything else becomes `INTERNAL` with a generic message. Stacks and causes never cross the boundary.
 - Unknown tool and denied tool return the identical `NOT_FOUND` result (`"Tool not found."`).
 - `ToolCallResult` is discriminated on `ok`: `{ ok: true; data; durationMs }` or `{ ok: false; error: { code, message }; durationMs }`. The other branch's field is typed `never`, so narrow (`if (result.ok)`) before reading `data` or `error`.
 - `outputSchema` is included when the procedure defines `.output(...)`.
@@ -259,12 +259,17 @@ interface TaskStore {
 }
 interface TaskExecutor { submit(taskId: string): Promise<void>; start(run: TaskRunner): Promise<void>; stop(opts?: { drain?: boolean }): Promise<void> }
 
-class InMemoryTaskStore implements TaskStore    // options: { now?, createTaskId?, retentionMs? }; not restart-safe
+class InMemoryTaskStore implements TaskStore    // options: { now?, createTaskId?, retentionMs?, maxActiveTasksPerPrincipal? }; not restart-safe
 class InProcessTaskExecutor implements TaskExecutor // options: { concurrency? }; not restart-safe
 function createTaskRunner<Ctx>(o: { store; registry; createTaskContext: (p: TaskPrincipal, info: { taskId; tool }) => Ctx | Promise<Ctx>; workerId?; leaseMs?; heartbeatMs? }): TaskRunner;
 function startTaskReconciler(o: { store; executor; unclaimedAfterMs?; intervalMs? }): { runOnce(); stop() };
 function normalizePrincipal(value: unknown): TaskPrincipal; // plain JSON only, <= MAX_PRINCIPAL_SIZE (4096 UTF-8 bytes)
 function principalKey(p: TaskPrincipal): string;          // ownership key: tenantId + id
+
+const DEFAULT_MAX_ACTIVE_TASKS_PER_PRINCIPAL = 10;
+class TaskQuotaExceededError extends Error { readonly name: "TaskQuotaExceededError"; readonly limit: number }
+function taskQuotaMessage(limit: number): string;         // the caller-facing message
+function assertValidTaskQuota(limit: number): void;       // RangeError unless a positive integer or Infinity
 ```
 - `registry.resolve(name, ctx)`: policy-aware lookup; unknown and denied both give `undefined`.
 - `CallOptions.awaitProcedure`: wait for the procedure to really end after an abort and report the real outcome (used by the runner, D5). `CallOptions.transport` accepts `"task"`.
@@ -275,6 +280,7 @@ function principalKey(p: TaskPrincipal): string;          // ownership key: tena
 - TTL: finite, from creation, chosen by the server (`tasks.ttlMs`), never by the client. Inputs are deleted as soon as a task ends. On settle the TTL is extended to at least the store's `retentionMs` (default 1 hour) after completion so the result stays readable, so **a result can outlive `tasks.ttlMs`**: set `retentionMs` on the store too if the TTL is a data-retention limit. Execution timeout stays `meta.mcp.timeoutMs`. Expired tasks are deleted with inputs and results: natively by Redis key expiry in `RedisTaskStore`, and in `InMemoryTaskStore` on the next `create` (at most once per second) or read.
 - Errors on the wire: a failing `TaskStore` answers task requests with JSON-RPC `-32603` "Task store unavailable." and a failed task creation with the tool error `{ code: "INTERNAL", message: "Task could not be created." }`; the store's own error message never reaches the client. A principal over `MAX_PRINCIPAL_SIZE` (4096 UTF-8 bytes of JSON) or not plain JSON is refused the same way, and owns nothing (`tasks/get` answers `-32602`).
 - Progress in task mode becomes `statusMessage` only (the spec carries no progress on tasks).
+- Quota: a principal may own at most `maxActiveTasksPerPrincipal` working tasks (store option on both stores; default 10, `Infinity` turns it off). Beyond it `store.create` throws `TaskQuotaExceededError`; finished, cancelled and expired tasks do not count, a running mutation with a pending cancellation does. Over MCP the call answers the tool error `{ code: "TOO_MANY_REQUESTS", message: "Task quota reached: at most 10 active tasks per caller. Wait for one to finish or cancel one, then try again." }` and creates nothing. A custom `TaskStore` should enforce a quota too; the adapter recognizes the error by class or by `name`.
 
 ### `@trpc-mcp/mcp`
 ```ts
@@ -297,22 +303,30 @@ interface McpServerOptions<TRouter, Ctx> {
 
 ```ts
 class RedisTaskStore implements TaskStore {
-  constructor(o: { redis: RedisLike; prefix?: string; retentionMs?: number; createTaskId?: () => string });
+  constructor(o: {
+    redis: RedisLike;
+    prefix?: string;
+    retentionMs?: number;
+    createTaskId?: () => string;
+    maxActiveTasksPerPrincipal?: number; // default 10; Infinity turns the quota off
+    reconcileBatchSize?: number;         // ZSCAN COUNT per reconcile script, default 100
+  });
 }
 interface RedisLike { eval(script, numKeys, ...args): Promise<unknown>; hgetall(key): Promise<Record<string, string>> }
 class BullMqTaskExecutor implements TaskExecutor {
   constructor(o: { connection: ConnectionOptions; queueName?: string; prefix?: string; concurrency?: number; onError?: (e: Error) => void });
 }
 ```
-- Store: one Redis hash per task (`{prefix}task:{id}`) plus a sorted set of working ids (`{prefix}working`). Each state change is a Lua script using the Redis clock, so claim/heartbeat/settle/cancel are atomic across processes. Native key expiry implements the TTL. Single instance only (the reconcile script reads undeclared keys).
+- Store: one Redis hash per task (`{prefix}task:{id}`), a sorted set of working ids (`{prefix}working`), and one sorted set per principal of its working tasks scored by deadline (`{prefix}owner:{sha1(ownerKey)}`, for the quota; it expires with its longest task). Each state change is a Lua script using the Redis clock, so create (quota check included), claim, heartbeat, settle and cancel are atomic across processes. Native key expiry implements the TTL. Single instance only (scripts touch keys they do not declare).
+- `reconcile` runs one short script per ZSCAN batch of about `reconcileBatchSize` working ids (a set of 128 or fewer comes back in one batch), so Redis serves other clients between batches; measured on Redis 8.10 with 20,000 working tasks, the longest script took 12 ms (one script over the whole set: 135 ms). No code path uses `KEYS`.
 - Executor: job data `{ taskId }` only, `jobId = taskId` (a re-submit of a waiting task is a no-op), `attempts: 1`, `maxStalledCount: 0`, `removeOnComplete: true`.
 - Verified against bullmq 6.5.4, ioredis 6.0.0, Redis 8.10.2. Restart behaviour is covered by `packages/tasks-bullmq/test/restart.test.ts` (real processes, SIGKILL, optional Redis container restart).
 
 ## Error codes (sanitized)
 
-`BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `TIMEOUT`, `CANCELLED`, `INTERNAL`
+`BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `TIMEOUT`, `CANCELLED`, `TOO_MANY_REQUESTS`, `INTERNAL`
 
-Unknown tool and denied tool both return `NOT_FOUND` to avoid leaking hidden tool names.
+Unknown tool and denied tool both return `NOT_FOUND` to avoid leaking hidden tool names. `TOO_MANY_REQUESTS` (since run 3) comes from a `TRPCError` with that code (for example your rate-limit middleware; its message is kept) and from the task quota.
 
 ---
 
@@ -378,7 +392,7 @@ Implemented in `examples/backend` (Phase 7). Visibility follows the DATA.md matr
 | GET | `/api/stats/usage` | Call counts over time |
 | POST | `/api/chat` | AI SDK streaming chat endpoint (`streamText` with exposed tools; UI message stream). Uses a real model when `ANTHROPIC_API_KEY` (`claude-haiku-4-5`) or `OPENAI_API_KEY` (`gpt-5-mini`) is set (Anthropic first; `CHAT_MODEL` overrides the id), otherwise a scripted demo model that needs no key |
 | GET | `/api/me` | Current user, organization and role |
-| POST | `/api/tasks` | Start a durable task `{ tool, input }` (tools with `meta.mcp.task` only); 202 with the task |
+| POST | `/api/tasks` | Start a durable task `{ tool, input }` (tools with `meta.mcp.task` only); 202 with the task; 429 `{ error }` when the caller already has 10 working tasks |
 | GET | `/api/tasks/:id` | Task status (owner only; others get 404) |
 | POST | `/api/tasks/:id/cancel` | Cancel (D5 semantics) |
 | GET | `/health` | Liveness and readiness |

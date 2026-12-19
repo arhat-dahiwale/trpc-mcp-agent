@@ -348,6 +348,46 @@ describe("hidden tools and tasks", () => {
   });
 });
 
+describe("task quota (run 3)", () => {
+  it("answers TOO_MANY_REQUESTS over the quota, creates nothing, and frees the slot when a task ends", async () => {
+    const store = new InMemoryTaskStore({ maxActiveTasksPerPrincipal: 2 });
+    const { handler } = makeHandler({ store });
+    const { fetch } = recording(handler);
+    const alice = await connect(fetch, { user: "alice" });
+    const bob = await connect(fetch, { user: "bob" });
+
+    const first = await alice.tasks.callTool({ name: "report", arguments: { key: "q1" } });
+    const second = await alice.tasks.callTool({ name: "report", arguments: { key: "q2" } });
+    expect([first.kind, second.kind]).toEqual(["task", "task"]);
+
+    const third = await alice.tasks.callTool({ name: "report", arguments: { key: "q3" } });
+    expect(third.kind).toBe("result");
+    if (third.kind !== "result" || first.kind !== "task") return;
+    expect(third.result.isError).toBe(true);
+    expect(JSON.parse(textOf(third.result))).toEqual({
+      code: "TOO_MANY_REQUESTS",
+      message:
+        "Task quota reached: at most 2 active tasks per caller. Wait for one to finish or cancel one, then try again.",
+    });
+    expect(store.size).toBe(2);
+    expect(waitingOn("q3")).toBe(false);
+
+    // Per principal: bob is not affected by alice's tasks.
+    expect((await bob.tasks.callTool({ name: "report", arguments: { key: "q4" } })).kind).toBe(
+      "task",
+    );
+
+    await openGate("q1");
+    expect((await alice.tasks.waitFor(first.task.taskId, { pollIntervalMs: 10 })).status).toBe(
+      "completed",
+    );
+    expect((await alice.tasks.callTool({ name: "report", arguments: { key: "q5" } })).kind).toBe(
+      "task",
+    );
+    for (const key of ["q2", "q4", "q5"]) await openGate(key);
+  });
+});
+
 describe("expired tasks", () => {
   it("cannot be read, cancelled, updated or run once the TTL has passed", async () => {
     let now = Date.now();

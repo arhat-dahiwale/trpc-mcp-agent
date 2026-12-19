@@ -617,8 +617,11 @@ function writeHarness(dir) {
     "} finally {",
     "  await Promise.all([alice.client.close(), bob.client.close(), legacy.client.close()]);",
     "  const redis = new IORedis(process.env.REDIS_URL as string);",
-    "  const keys = [...(await redis.keys(`${prefix}:*`)), ...(await redis.keys(`bull:${prefix}-queue:*`))];",
-    "  if (keys.length > 0) await redis.del(...keys);",
+    "  for (const match of [`${prefix}:*`, `bull:${prefix}-queue:*`]) {",
+    "    for await (const keys of redis.scanStream({ match, count: 500 })) {",
+    "      if ((keys as string[]).length > 0) await redis.unlink(...(keys as string[]));",
+    "    }",
+    "  }",
     "  await redis.quit();",
     "}",
   ]);

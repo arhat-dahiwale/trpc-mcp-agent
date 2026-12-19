@@ -39,7 +39,12 @@ export interface ToolDefinition {
   annotations: Required<NonNullable<McpMeta["mcp"]>>["annotations"];
   tags: string[];
   timeoutMs?: number;
+  task?: "optional" | "required";
 }
+
+export type ToolErrorCode =
+  | "BAD_REQUEST" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND"
+  | "TIMEOUT" | "CANCELLED" | "TOO_MANY_REQUESTS" | "INTERNAL";
 
 // Discriminated on `ok`; narrow before reading data or error.
 export type ToolCallResult =
@@ -84,6 +89,8 @@ export type TransportInfo =
 | `ttlMs` | number | finite; extended on settle to at least `retentionMs` after completion (a result can outlive the requested TTL; the input never does) |
 | `claimedBy`, `leaseExpiresAt` | string?, ms? | set once by `claim`; a lapsed lease is settled `failed` by `reconcile` |
 | `cancelRequested` | boolean | D5: running mutations keep working until they end |
+
+**Quota (run 3).** A principal (ownership key) may own at most `maxActiveTasksPerPrincipal` working tasks at a time (store option, default `DEFAULT_MAX_ACTIVE_TASKS_PER_PRINCIPAL` = 10, `Infinity` turns it off). `create` throws `TaskQuotaExceededError` beyond it. Completed, failed, cancelled and expired tasks do not count; a running mutation whose cancellation was only requested still does.
 
 ### Naming rules
 - Path `a.b.c` becomes `a_b_c`.
@@ -202,21 +209,21 @@ CREATE INDEX chat_messages_thread_idx ON chat_messages (thread_id, created_at);
 
 ## 3. Redis
 
+`RedisTaskStore` keys use the store's `prefix` (default `trpc-mcp:tasks:`; the demo backend uses `{TASKS_PREFIX}tasks:`, so `demo:tasks:` by default).
+
 | Key / structure | Purpose | TTL |
 |---|---|---|
-| `bull:reports:*` | BullMQ queue internals | managed by BullMQ |
-| `progress:{jobId}` | Latest progress snapshot (JSON) | 1 hour |
-| `rate:{userId}:{tool}` | Sliding-window rate limit counter | 60 s |
-| Socket.IO adapter channels | Fan-out of progress events | n/a |
+| `{prefix}task:{taskId}` (hash) | One task: the fields of the table in section 1 | native key expiry at `createdAt + ttlMs`; extended on settle |
+| `{prefix}working` (sorted set, score = created at) | Ids of working tasks, walked by `reconcile` in ZSCAN batches of `reconcileBatchSize` (default 100) | entries leave when the task ends or expires |
+| `{prefix}owner:{sha1(ownerKey)}` (sorted set, score = deadline) | Working tasks of one principal, for the quota | expires with its longest task; entries leave when a task ends |
+| `bull:{queueName}:*` | BullMQ queue internals (`queueName` default `trpc-mcp-tasks`; the demo uses `demo_tasks`) | managed by BullMQ |
+| Socket.IO adapter channels | Fan-out of the live call log across backend instances | n/a |
 
-### BullMQ job payload (`reports` queue)
+### BullMQ job payload
 
 ```ts
-interface ReportJobData {
-  reportJobId: string;
-  organizationId: string;
-  requestedBy: string;
-  params: { from: string; to: string; format: "csv" | "pdf" };
+interface TaskJobData {
+  taskId: string; // the only payload: input and principal stay in the task store
 }
 ```
 

@@ -33,6 +33,8 @@ import {
   assertValidTtl,
   normalizePrincipal,
   principalKey,
+  TaskQuotaExceededError,
+  taskQuotaMessage,
   type ProcedureType,
   type TaskPrincipal,
   type TaskStore,
@@ -157,13 +159,29 @@ export function toSdkTaskStore(
  * Run a store operation for the SDK. The SDK answers a thrown error with its
  * message, and a store error can carry a Redis URL or a driver's internals,
  * so the message is replaced with a fixed one (JSON-RPC -32603 on the wire).
+ * A reached quota passes through: `maybeCreateTask` answers it.
  */
 async function guarded<T>(operation: () => Promise<T>): Promise<T> {
   try {
     return await operation();
-  } catch {
+  } catch (error) {
+    if (quotaLimit(error) !== undefined) throw error;
     throw new Error("Task store unavailable.");
   }
+}
+
+/**
+ * The limit of a `TaskQuotaExceededError`, or `undefined` for any other
+ * error. Also matched by name, for a store loaded from another copy of core
+ * (CJS next to ESM). Only the number is used, never the error's message.
+ */
+function quotaLimit(error: unknown): number | undefined {
+  const named =
+    error instanceof TaskQuotaExceededError ||
+    (error instanceof Error && error.name === "TaskQuotaExceededError");
+  if (!named) return undefined;
+  const limit = (error as { limit?: unknown }).limit;
+  return typeof limit === "number" && Number.isSafeInteger(limit) && limit > 0 ? limit : undefined;
 }
 
 /** Per-connection task wiring: the SDK extension plus the `tools/call` decision. */
@@ -195,6 +213,17 @@ const anonymousTaskResult = (): CallToolWireResult => ({
         code: "UNAUTHORIZED",
         message: "Sign in to run this tool as a task.",
       }),
+    },
+  ],
+  isError: true,
+});
+
+// Same shape as other tool errors, so models and clients can back off and retry.
+const quotaReachedResult = (limit: number): CallToolWireResult => ({
+  content: [
+    {
+      type: "text",
+      text: JSON.stringify({ code: "TOO_MANY_REQUESTS", message: taskQuotaMessage(limit) }),
     },
   ],
   isError: true,
@@ -251,7 +280,9 @@ export function createTaskWiring<Ctx>(
             principal: principal as unknown as Record<string, unknown>,
           },
         });
-      } catch {
+      } catch (error) {
+        const limit = quotaLimit(error);
+        if (limit !== undefined) return quotaReachedResult(limit);
         // Nothing was stored (or the store is down). Say so without the cause.
         return taskCreationFailedResult();
       }

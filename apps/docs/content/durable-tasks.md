@@ -62,8 +62,9 @@ For tests and local use, `InMemoryTaskStore` and `InProcessTaskExecutor` from co
 3. **Results.** Tool errors are `completed` with `isError: true`. `failed` means infrastructure: today, a worker that died holding its lease (`Task interrupted`).
 4. **Cancellation.** A queued task or a running query is cancelled at once. A running mutation receives the abort signal and stays `working` until the procedure really ends; then the real outcome is recorded.
 5. **No automatic retries.** A task is claimed once, ever. BullMQ jobs use `attempts: 1`; a stalled job is never re-run.
-6. **TTL.** Every task expires (default 1 hour from creation). Its input is deleted as soon as it ends; its result is kept for at least the store's `retentionMs` (default 1 hour) after it ends, which can be longer than the TTL. Set `retentionMs` as well if the TTL is a data-retention limit.
-7. **Progress** in task mode is the task's `statusMessage`; the spec carries no numeric progress for tasks.
+6. **Quota.** A caller may own at most 10 working tasks at a time (`maxActiveTasksPerPrincipal` on the store; `Infinity` turns it off). The next call gets the tool error `TOO_MANY_REQUESTS` ("Task quota reached: ...") and nothing is stored. Finished, cancelled and expired tasks do not count. `RedisTaskStore` checks it inside the create script, so it holds across server instances.
+7. **TTL.** Every task expires (default 1 hour from creation). Its input is deleted as soon as it ends; its result is kept for at least the store's `retentionMs` (default 1 hour) after it ends, which can be longer than the TTL. Set `retentionMs` as well if the TTL is a data-retention limit.
+8. **Progress** in task mode is the task's `statusMessage`; the spec carries no numeric progress for tasks.
 
 ## Repairing failures
 
@@ -71,6 +72,8 @@ For tests and local use, `InMemoryTaskStore` and `InProcessTaskExecutor` from co
 
 - a task created but never queued (crash between `store.create` and `executor.submit`) is re-submitted after `unclaimedAfterMs`;
 - a task whose worker died is settled `failed` "Task interrupted" once its lease expires, and the dead worker's late `settle` loses.
+
+`RedisTaskStore.reconcile` walks the working tasks in ZSCAN batches of about 100 (`reconcileBatchSize`), one short Lua script per batch, so a large backlog never blocks Redis for long.
 
 ## Clients
 

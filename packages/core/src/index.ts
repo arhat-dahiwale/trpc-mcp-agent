@@ -39,6 +39,12 @@ export type { InMemoryTaskStoreOptions } from "./tasks/memory-store.js";
 export { InProcessTaskExecutor } from "./tasks/memory-executor.js";
 export type { InProcessTaskExecutorOptions } from "./tasks/memory-executor.js";
 export { createTaskRunner, startTaskReconciler } from "./tasks/runner.js";
+export {
+  DEFAULT_MAX_ACTIVE_TASKS_PER_PRINCIPAL,
+  TaskQuotaExceededError,
+  assertValidTaskQuota,
+  taskQuotaMessage,
+} from "./tasks/quota.js";
 export type { ReconcilerOptions, TaskReconciler, TaskRunnerOptions } from "./tasks/runner.js";
 export {
   MAX_PRINCIPAL_SIZE,

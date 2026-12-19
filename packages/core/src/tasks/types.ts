@@ -132,7 +132,12 @@ export interface ReconcileResult {
  * @experimental
  */
 export interface TaskStore {
-  /** Must not resolve before `get(taskId)` would succeed. */
+  /**
+   * Must not resolve before `get(taskId)` would succeed. Throws
+   * `TaskQuotaExceededError` when the principal already owns the maximum
+   * number of working tasks (both built-in stores enforce a quota; a custom
+   * store should too).
+   */
   create(params: CreateTaskParams): Promise<TaskView>;
   get(taskId: string, ownerKey: string): Promise<TaskView | undefined>;
   /** Acknowledge-only lookup (for `tasks/update`). */

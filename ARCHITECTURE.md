@@ -82,7 +82,7 @@ Note: the `mcp` fragment is injected on every call (progress is a no-op sink whe
 tools/call (2026-07-28, client declared io.modelcontextprotocol/tasks, tool has meta.mcp.task)
   1. registry.resolve(name, ctx)            policy; hidden/unknown -> normal NOT_FOUND result
   2. principal = tasks.principal(ctx)       JSON only, <= 4096 bytes; anonymous -> no task
-  3. TasksExtension.create -> store.create  durable before the response; any failure -> sanitized tool error
+  3. TasksExtension.create -> store.create  durable before the response; quota reached -> TOO_MANY_REQUESTS; other failure -> sanitized tool error
   4. executor.submit(taskId)                only the id travels; failure is repaired by the reconciler
   5. CreateTaskResult (resultType: "task")
 
@@ -92,6 +92,7 @@ runner (same or another process)
   8. registry.call(..., { awaitProcedure }) policy + tRPC middleware again; heartbeat carries progress and cancel
   9. store.settle(taskId, lease, outcome)   compare-and-set from working
 reconciler: re-submit never-claimed tasks; settle expired leases failed "Task interrupted"; delete expired tasks
+            (Redis: one short script per ZSCAN batch of the working set)
 ```
 
 ```mermaid

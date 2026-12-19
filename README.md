@@ -160,6 +160,7 @@ await executor.start(createTaskRunner({ store, registry: createToolRegistry({ ro
 
 - `task: "required"` refuses clients without the extension (`-32021`) instead of holding a request open.
 - A task belongs to the caller who created it; anyone else gets the same answer as for an unknown id.
+- A caller may own at most 10 working tasks at a time (`maxActiveTasksPerPrincipal` on the store); the next call gets a `TOO_MANY_REQUESTS` tool error and nothing is stored.
 - Tool errors are results (`completed` + `isError`); a worker that dies mid-task leaves the task `failed` ("Task interrupted") and it is never re-run.
 - `InMemoryTaskStore` and `InProcessTaskExecutor` from core work for tests and local use (not restart-safe).
 - See [`examples/bullmq-jobs`](./examples/bullmq-jobs) and DURABLE_TASKS.md.
@@ -195,6 +196,19 @@ The chat uses a scripted model by default (no key, no network). Set `ANTHROPIC_A
 2. **Opt-in exposure.** A procedure is invisible to agents unless `meta.mcp.expose === true`. Mutations are never exposed implicitly.
 3. **Zero runtime deps in core.** tRPC, Zod, MCP SDK, and `ai` are peer dependencies.
 4. **BYO observability.** We depend on `@opentelemetry/api` only.
+
+## Known limitations
+
+Open findings from the [security review](./reports/run-2/SECURITY_REVIEW.md) (S-numbers) and other limits:
+
+- **No global task cap (S6, remainder).** The quota bounds working tasks per caller, so the total still grows with the number of callers, and `RedisTaskStore.reconcile` visits every working task once per pass (in short batches). If callers are untrusted, rate-limit task tools in middleware: a `TRPCError` with code `TOO_MANY_REQUESTS` reaches the agent as a retryable error.
+- **Timing (S12).** A tool hidden by policy answers `NOT_FOUND` after the policy has run, an unknown tool at once; a foreign task id costs one Redis read more than an unknown one. This leaks existence through timing only; task ids are random UUIDs.
+- **Request size.** HTTP request bodies are capped at the MCP SDK's default of 4 MiB; `createHttpHandler` does not expose the SDK's `maxRequestBodySize`. Set a lower limit at your proxy.
+- **Stateless HTTP.** There are no sessions: `GET` and `DELETE` answer 405, there are no server-initiated streams, and a 2025-era client's `notifications/cancelled` does not reach a running call (2026-07-28 clients cancel by closing the request).
+- **Redis.** `RedisTaskStore` needs a single Redis instance with persistence (AOF or RDB). Redis Cluster is not supported: the scripts touch keys they do not declare.
+- **Durable tasks are experimental**, like the SDK's Tasks extension they build on. There is no `input_required`, progress reaches the client only as `statusMessage`, and results are kept for the store's `retentionMs` even past `tasks.ttlMs`.
+- **AI SDK tool list.** `toAiSdkTools` lists the tools visible to the context it was built with, even when `createCallContext` builds a context for each call.
+- **Demo only.** The live call log shows every member of an organization the tool names of all its calls, including tools their own role cannot see (S13). The demo apps use Next.js 16.1.1, which has published advisories, fixed in 16.4.5 (S15); the published packages do not depend on Next. The seeded users share a published password.
 
 ## Repo layout
 

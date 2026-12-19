@@ -24,3 +24,13 @@ export async function redisAvailable(): Promise<boolean> {
 export function connect(): IORedis {
   return new IORedis(REDIS_URL, { maxRetriesPerRequest: null });
 }
+
+/** Delete every key matching `pattern`, with SCAN (never KEYS, which blocks Redis). */
+export async function deleteMatching(redis: IORedis, pattern: string): Promise<number> {
+  let deleted = 0;
+  for await (const keys of redis.scanStream({ match: pattern, count: 500 })) {
+    const batch = keys as string[];
+    if (batch.length > 0) deleted += await redis.unlink(...batch);
+  }
+  return deleted;
+}

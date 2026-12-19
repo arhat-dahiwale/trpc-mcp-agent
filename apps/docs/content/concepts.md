@@ -15,7 +15,7 @@ Every transport (MCP stdio, MCP HTTP, AI SDK, task workers) calls `registry.call
 
 ## Errors
 
-Tool failures are results, not exceptions: `{ ok: false, error: { code, message } }`, rendered for MCP as `isError: true`. Codes: `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `TIMEOUT`, `CANCELLED`, `INTERNAL`. Messages from `TRPCError`s you throw on purpose are kept; anything else becomes a generic `INTERNAL`. Stacks and causes never leave the process.
+Tool failures are results, not exceptions: `{ ok: false, error: { code, message } }`, rendered for MCP as `isError: true`. Codes: `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `TIMEOUT`, `CANCELLED`, `TOO_MANY_REQUESTS`, `INTERNAL`. Messages from `TRPCError`s you throw on purpose are kept (`TOO_MANY_REQUESTS` included, so a rate limit in your middleware reaches the agent as a retryable error); anything else becomes a generic `INTERNAL`. Stacks and causes never leave the process.
 
 ## Long-running calls
 

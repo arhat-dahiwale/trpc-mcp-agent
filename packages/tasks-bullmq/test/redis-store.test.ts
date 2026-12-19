@@ -6,7 +6,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { INTERRUPTED_FAILURE, principalKey, type TaskPrincipal } from "@trpc-mcp/core";
 import { RedisTaskStore } from "../src/redis-store.js";
-import { connect, redisAvailable } from "./redis.js";
+import { connect, deleteMatching, redisAvailable } from "./redis.js";
 
 const up = await redisAvailable();
 const redis = up ? connect() : undefined;
@@ -14,8 +14,7 @@ const prefix = `test:${globalThis.crypto.randomUUID()}:`;
 
 afterAll(async () => {
   if (redis === undefined) return;
-  const keys = await redis.keys(`${prefix}*`);
-  if (keys.length > 0) await redis.del(...keys);
+  await deleteMatching(redis, `${prefix}*`);
   redis.disconnect();
 });
 

@@ -128,7 +128,14 @@ export interface ToolCallError {
 
 /** Error codes that may cross the boundary. Denied and unknown both map to NOT_FOUND. */
 export type ToolErrorCode =
-  "BAD_REQUEST" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "TIMEOUT" | "CANCELLED" | "INTERNAL";
+  | "BAD_REQUEST"
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "TIMEOUT"
+  | "CANCELLED"
+  | "TOO_MANY_REQUESTS"
+  | "INTERNAL";
 
 export type ToolPolicy<Ctx> = (ctx: Ctx, tool: ToolInfo) => boolean | Promise<boolean>;
 

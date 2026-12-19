@@ -1,5 +1,10 @@
 import type { ToolCallResult } from "../types.js";
 import { principalKey } from "./principal.js";
+import {
+  assertValidTaskQuota,
+  DEFAULT_MAX_ACTIVE_TASKS_PER_PRINCIPAL,
+  TaskQuotaExceededError,
+} from "./quota.js";
 import type {
   ClaimedTask,
   CreateTaskParams,
@@ -20,6 +25,11 @@ export interface InMemoryTaskStoreOptions {
   createTaskId?: () => string;
   /** How long a finished task stays readable, ms. Default 1 hour. */
   retentionMs?: number;
+  /**
+   * Working tasks one principal may own at a time; `create` throws
+   * `TaskQuotaExceededError` beyond it. Default 10; `Infinity` turns it off.
+   */
+  maxActiveTasksPerPrincipal?: number;
 }
 
 interface TaskRecord {
@@ -90,12 +100,15 @@ export class InMemoryTaskStore implements TaskStore {
   readonly #now: () => number;
   readonly #createTaskId: () => string;
   readonly #retentionMs: number;
+  readonly #maxActive: number;
   #lastSweepAt = Number.NEGATIVE_INFINITY;
 
   constructor(options: InMemoryTaskStoreOptions = {}) {
     this.#now = options.now ?? Date.now;
     this.#createTaskId = options.createTaskId ?? (() => globalThis.crypto.randomUUID());
     this.#retentionMs = options.retentionMs ?? DEFAULT_RETENTION_MS;
+    this.#maxActive = options.maxActiveTasksPerPrincipal ?? DEFAULT_MAX_ACTIVE_TASKS_PER_PRINCIPAL;
+    assertValidTaskQuota(this.#maxActive);
   }
 
   /** Number of stored tasks (including expired ones not yet swept). For tests. */
@@ -145,9 +158,25 @@ export class InMemoryTaskStore implements TaskStore {
     assertValidTtl(params.ttlMs);
     const now = this.#now();
     this.#sweep(now);
+    const ownerKey = principalKey(params.principal);
+    // Counted and inserted with no await in between, so concurrent creates
+    // cannot both pass the check.
+    if (this.#maxActive !== Number.POSITIVE_INFINITY) {
+      let active = 0;
+      for (const other of this.#records.values()) {
+        if (
+          other.ownerKey === ownerKey &&
+          other.status === "working" &&
+          now < other.createdAt + other.ttlMs
+        ) {
+          active += 1;
+        }
+      }
+      if (active >= this.#maxActive) throw new TaskQuotaExceededError(this.#maxActive);
+    }
     const record: TaskRecord = {
       taskId: this.#createTaskId(),
-      ownerKey: principalKey(params.principal),
+      ownerKey,
       tool: params.tool,
       toolType: params.toolType,
       input: structuredClone(params.input),

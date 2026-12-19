@@ -1,6 +1,6 @@
 # Security review (run 2, task 6)
 
-Written unattended on 2026-12-19 on branch `overnight/hardening`. Scope, as briefed: the task ownership checks, the Redis Lua scripts, error sanitization, hidden-tool handling and task TTL expiry, plus a short look at the demo backend and a dependency audit. Method: re-read the code paths listed below, write negative tests that try to break each rule, and fix what they broke. Nothing here has been reviewed by a human.
+Written unattended on 2026-12-19 on branch `overnight/hardening`. **Update (run 3):** S6 is fixed on `overnight/final`; see "Update after run 3" at the end. The README's "Known limitations" section lists what is still open. Scope, as briefed: the task ownership checks, the Redis Lua scripts, error sanitization, hidden-tool handling and task TTL expiry, plus a short look at the demo backend and a dependency audit. Method: re-read the code paths listed below, write negative tests that try to break each rule, and fix what they broke. Nothing here has been reviewed by a human.
 
 Versions: `@modelcontextprotocol/server` and `/client` 2.6.0, `@trpc/server` 11.23.0, Redis 8 (alpine), bullmq 6.5.4, Node 24.2.0 (host) and Node 20/22 (Linux containers, `pnpm ci:linux`).
 
@@ -130,3 +130,9 @@ The README's worker built `createToolRegistry({ router, createContext })` withou
 2. S15: upgrade `next` to 16.4.5 or later in `apps/*` and `examples/http-next`, then re-run the playground E2E.
 3. S12 and S13: accept as documented, or filter the demo call log per viewer.
 4. Whether `createHttpHandler` should expose `maxRequestBodySize`.
+
+## Update after run 3
+
+- **S6 fixed** (run 3, task 2). Both stores enforce a per-principal quota: at most `maxActiveTasksPerPrincipal` working tasks (default 10, `Infinity` turns it off). `RedisTaskStore` checks and inserts in one Lua script, against a per-principal sorted set scored by task deadline, so the quota holds across server instances and expired tasks stop counting on their own. Over MCP the caller gets the tool error `{ code: "TOO_MANY_REQUESTS", message: "Task quota reached: ..." }`; the demo's REST endpoint answers 429. `RedisTaskStore.reconcile` now runs one short script per ZSCAN batch (`reconcileBatchSize`, default 100) instead of one script over the whole working set: with 20,000 working tasks on Redis 8.10 the longest script took 12 ms instead of 135 ms. Tests: `packages/core/src/tasks/quota.test.ts` (7), `packages/tasks-bullmq/test/quota.test.ts` (8, including 3,000 tasks across 300 principals), one MCP test in `packages/mcp/src/security.test.ts`.
+- **Still open:** no global cap on the number of tasks (the total grows with the number of principals), S12, S13, S15, and `maxRequestBodySize` not exposed. They are listed in the README under "Known limitations".
+- `ToolErrorCode` gained `TOO_MANY_REQUESTS`, and `sanitizeError` now keeps the message of a `TRPCError` with that code (it used to become `INTERNAL`).

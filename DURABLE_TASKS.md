@@ -61,6 +61,7 @@ Task creation needs a policy-aware lookup the registry lacks today. Add `registr
 7. Every task has a finite TTL (our choice; the spec allows `null`). TTL runs from creation, so it is separate from the execution timeout (`meta.mcp.timeoutMs`). On settle the store deletes the input and extends `ttlMs` to at least its `retentionMs` after completion, so a finished result stays readable (and can outlive the requested TTL). Results are deleted when the extended TTL ends.
 8. Progress: `notifications/progress` is not supported on tasks. In task mode `ctx.mcp.progress` can only update `statusMessage` and `lastUpdatedAt`. Numeric `progress` and `total` are not carried.
 9. Tasks served to clients that did not declare the extension never exist. Never return `CreateTaskResult` to such a client, whatever it declared on earlier requests.
+10. Quota (added in run 3). A principal may own a bounded number of working tasks (`maxActiveTasksPerPrincipal`, default 10). The store checks and inserts atomically; beyond the quota nothing is stored and the caller gets the `TOO_MANY_REQUESTS` tool error.
 
 ## 6. Phases
 

@@ -31,4 +31,4 @@ The demo (`examples/backend`, `apps/playground`, `docker-compose.yml`) is for lo
 - `createHttpHandler` authenticates nothing itself: your `createContext` does (`auth: "custom"`), or you declare an open endpoint (`auth: "none"`).
 - Durable tasks belong to the principal that created them; anyone else gets the same answer as for an unknown or expired task. Principals are plain JSON without credentials.
 
-Known open findings, with severities and mitigations, are listed in [reports/run-2/SECURITY_REVIEW.md](./reports/run-2/SECURITY_REVIEW.md).
+Known open findings are summarized under "Known limitations" in the [README](./README.md#known-limitations); the full review, with severities and mitigations, is [reports/run-2/SECURITY_REVIEW.md](./reports/run-2/SECURITY_REVIEW.md).
