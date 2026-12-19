@@ -1,0 +1,55 @@
+# Changesets release flow with npm provenance.
+#
+# On push to main: if there are pending changesets, open/refresh a
+# "Version packages" PR; when that PR is merged, publish the bumped packages
+# to npm with provenance (signed build attestations from this workflow).
+#
+# Written during the unattended run; NOT executed yet. Before enabling:
+#   1. Create the @trpc-mcp npm scope and an automation token (NPM_TOKEN secret),
+#      or configure npm trusted publishing for this repository.
+#   2. Review API_REVIEW.md and freeze the API.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write # version PR and tags created by changesets
+  pull-requests: write # version PR
+  id-token: write # npm provenance (OIDC)
+
+jobs:
+  release:
+    name: Version or publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm check:publish
+      - run: node scripts/bundle-size.mjs
+      - name: Create version PR or publish
+        uses: changesets/action@v1
+        with:
+          version: pnpm changeset version
+          publish: pnpm release
+          title: "chore: version packages"
+          commit: "chore: version packages"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"

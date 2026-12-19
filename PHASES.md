@@ -132,12 +132,12 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 - [x] README diagrams (SVG + Mermaid). GIF: placeholder only, needs a human recording
 
 ## Phase 9: Release
-- [ ] API review and freeze
-- [ ] Bundle size and treeshaking check
-- [ ] Peer dependency range verification matrix
-- [x] Changesets release PR flow
-- [ ] Publish with provenance
-- [ ] Announce (GitHub release, MCP and tRPC communities)
+- [ ] API review and freeze (review written: API_REVIEW.md with a proposed freeze list; the freeze itself needs human approval)
+- [x] Bundle size and treeshaking check (core 6.23 KB min+gzip vs 15 KB limit; `pnpm size`)
+- [x] Peer dependency range verification matrix (`pnpm peer-matrix`: zod 3/4, tRPC 11.37, ai 7.1, bullmq 6.7; all pass)
+- [x] Changesets release PR flow (.github/workflows/release.yml, written, not run)
+- [ ] Publish with provenance (workflow ready; pack + publish --dry-run pass for all 5 packages; human publishes)
+- [ ] Announce (GitHub release, MCP and tRPC communities) - draft in docs/ANNOUNCE.md; human posts
 
 ## Backlog
 - tRPC subscriptions

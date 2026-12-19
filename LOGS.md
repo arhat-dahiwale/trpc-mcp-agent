@@ -578,3 +578,20 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 - MCP and chat calls are not traced: the adapters cannot take a prebuilt registry (API_REVIEW.md finding 1). Not changed tonight (public API change).
 - Docs as Markdown rendered by Next + marked instead of a docs framework: one small dependency, reuses the repo's stack.
 **Status:** completed
+---
+## Session 12: 2026-12-19 | Kiro (unattended overnight run) | Phase 9 release preparation
+**Goal:** API review and freeze proposal, bundle size, peer matrix, release workflow, pack + publish dry run, announcement draft. No publishing.
+**Work done:**
+- `API_REVIEW.md`: proposed freeze list, experimental list (all durable-task APIs), 10 findings (top: adapters cannot take a prebuilt/traced registry; `ToolCallResult` not a discriminated union; `longRunning` unused; `introspectRouter` public), bundle sizes, matrix, pack results, release flow.
+- `scripts/bundle-size.mjs` (`pnpm size`): esbuild min + gzip of each built entry; core 6.23 KB min+gzip (limit 15 KB); `createToolRegistry` alone 3.69 KB.
+- `scripts/peer-matrix.mjs` (`pnpm peer-matrix`): baseline, zod 3.25.76, @trpc/server 11.37.1, ai 7.1.14, bullmq 6.7.15: all pass, 182 tests each; workspace files restored and verified.
+- `.github/workflows/release.yml` (Changesets action, `pnpm release`, `NPM_CONFIG_PROVENANCE`, `id-token: write`); root scripts `release`, `size`, `peer-matrix`; `.changeset/config.json` `access: public` (was `restricted`, would have published the scoped packages as private) and `baseBranch: main` (was a stale branch).
+- `pnpm pack` + `pnpm publish --dry-run --no-git-checks` for all 5 packages: exit 0, no `workspace:` ranges. Found the tarballs had no README or LICENSE and the repo had no LICENSE: added root MIT `LICENSE` (holder "trpc-mcp contributors") copied into each package, plus package READMEs; repack verified.
+- `docs/ANNOUNCE.md` draft (not posted).
+**Dependencies added/removed:** none.
+**Correction to Session 5:** the T1 tick loop replaced `- [ ] Changeset`, which also matched the prefix of Phase 9's `- [ ] Changesets release PR flow`, so that Phase 9 item was ticked in commit e2a0f89 without being done. It is done now (workflow written) and annotated.
+**Unattended decisions:**
+- LICENSE holder "trpc-mcp contributors": the package.json files declare MIT; the exact holder needs a human.
+- `access: public` in changesets: required for free scoped publishing; reversible.
+- Freeze not applied: the brief says the freeze list is a proposal for review.
+**Status:** completed

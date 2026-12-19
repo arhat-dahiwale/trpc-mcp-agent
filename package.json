@@ -18,7 +18,10 @@
     "test:zod3": "node scripts/use-zod.mjs 3 && turbo run test",
     "test:zod4": "node scripts/use-zod.mjs 4 && turbo run test",
     "check:publish": "turbo run check:publish",
-    "changeset": "changeset"
+    "changeset": "changeset",
+    "release": "pnpm build && changeset publish",
+    "size": "node scripts/bundle-size.mjs",
+    "peer-matrix": "node scripts/peer-matrix.mjs"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
