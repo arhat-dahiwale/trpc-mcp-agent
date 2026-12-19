@@ -9,6 +9,8 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "dev": "turbo run dev --filter=@trpc-mcp/examples-backend --filter=@trpc-mcp/playground",
+    "test:e2e": "turbo run test:e2e",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint && prettier --check .",
     "format": "prettier --write .",

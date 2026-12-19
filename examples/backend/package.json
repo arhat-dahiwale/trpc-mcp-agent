@@ -5,7 +5,7 @@
   "description": "Demo backend: Express + tRPC + Drizzle/Postgres + Better Auth (orgs, roles) + durable tasks on Redis/BullMQ + Socket.IO. Never published.",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
+    "dev": "tsx src/migrate.ts && tsx src/seed.ts && tsx watch src/main.ts",
     "start": "tsx src/main.ts",
     "worker": "tsx src/worker-main.ts",
     "migrate": "tsx src/migrate.ts",

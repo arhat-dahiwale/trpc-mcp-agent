@@ -161,9 +161,9 @@ await executor.start(createTaskRunner({ store, registry: createToolRegistry({ ro
 
 ```
 packages/   published libraries (core, mcp, ai-sdk, otel, tasks-bullmq) and test-utils
-apps/       landing page (playground and docs are planned: Phases 7 and 8)
+apps/       landing page, playground (Next.js demo UI)
 examples/   runnable examples: quickstart, stdio-demo, http-hono, http-express,
-            http-next, bullmq-jobs (the full Express + Drizzle backend is Phase 7)
+            http-next, bullmq-jobs, backend (Express + Drizzle + Better Auth demo)
 ```
 
 ## Development
@@ -174,7 +174,8 @@ pnpm test         # vitest (unit + type tests)
 pnpm build        # tsup for all packages
 pnpm check:publish # publint + attw
 pnpm changeset    # record a release note
-# Planned with Phase 7, no script yet: pnpm dev, pnpm test:e2e (Playwright)
+pnpm dev          # demo backend + playground (needs Postgres and Redis, see examples/backend)
+pnpm test:e2e     # Playwright against a running demo stack
 ```
 
 Requirements: Node 20+, pnpm 12 (see `packageManager`), Docker (only for the bullmq example tests and the Phase 7 backend).

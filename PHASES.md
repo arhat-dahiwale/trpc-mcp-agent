@@ -116,12 +116,12 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 **Goal:** Demo app.
 - [x] Example backend (Express + tRPC + Drizzle + Postgres + Redis/BullMQ) - examples/backend, 11 integration tests
 - [x] Better Auth with orgs and roles (owner/admin/member/viewer, DATA.md visibility matrix)
-- [ ] Playground Next.js app: tool browser, form-based invocation, call log
-- [ ] Chat panel using `useChat` with `toAiSdkTools`
-- [ ] Socket.IO progress streaming
-- [ ] ECharts latency and usage charts
+- [x] Playground Next.js app: tool browser, form-based invocation, call log (apps/playground)
+- [x] Chat panel using `useChat` with `toAiSdkTools` (scripted demo model; no API key)
+- [x] Socket.IO progress streaming (durable task progress + live call log)
+- [x] ECharts latency and usage charts
 - [ ] Docker Compose for the whole thing
-- [ ] Playwright E2E for core flows
+- [x] Playwright E2E for core flows (5 tests: role visibility, form call + log, durable task over Socket.IO, chat, charts)
 
 **Exit:** `docker compose up` gives a working demo with role-based tool visibility.
 

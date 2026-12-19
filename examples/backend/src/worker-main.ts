@@ -14,6 +14,8 @@ await taskExecutor.start(
     registry,
     createTaskContext: contextFromPrincipal,
     leaseMs: 15_000,
+    // Frequent beats carry progress (statusMessage) and cancel requests quickly.
+    heartbeatMs: 1_000,
   }),
 );
 console.warn("[worker] ready");

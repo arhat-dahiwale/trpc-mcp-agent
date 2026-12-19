@@ -534,3 +534,19 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 - Dev defaults for DATABASE_URL and BETTER_AUTH_SECRET, refused in production: convenience without shipping a secret.
 - Removed `OPENAI_API_KEY` from .env.example (unused).
 **Status:** completed
+---
+## Session 10: 2026-12-19 | Kiro (unattended overnight run) | Phase 7 slices 3-6, 8: playground, chat, Socket.IO, charts, E2E
+**Goal:** apps/playground (Next.js): tool browser + form invocation + call log, chat with useChat, Socket.IO progress, ECharts, Playwright E2E; root `dev` and `test:e2e` scripts.
+**Context read:** @ai-sdk/react 4.0.165 declarations (`useChat`, `sendMessage`, `status`, `messages`), ai 7.0.161 `DefaultChatTransport`, echarts 6.1.0, socket.io-client 4.8.4, @playwright/test 1.66.0, Next 16.1.1 rewrites.
+**Work done:** playground app (same-origin rewrites to the backend; one-click demo sign-in; tool browser; JSON-Schema form; "Run as durable task" with Socket.IO progress and cancel; call log with live `toolcall:new`; chat; charts; MCP connection info with the session bearer token). `lib/form.ts` + 2 unit tests. Playwright config + 5 E2E specs. Backend: in-process worker unless WORKER=separate; worker heartbeat 1 s; MCP auth warning suppressed with a reason. Root scripts `dev`, `test:e2e`; turbo tasks `dev` (persistent) and `test:e2e`.
+**Dependencies added/removed (apps/playground, never published):** next 16.1.1, react/react-dom 19.3.1 (same as landing), @ai-sdk/react 4.0.165 (the release that pins ai 7.0.161, so it shares types with @trpc-mcp/ai-sdk), ai 7.0.161, echarts 6.1.0 (charts, required), socket.io-client 4.8.4, @playwright/test 1.66.0 (1.66.1 was hours old), tailwind 4.3.5, vitest 5.1.0. Playwright Chromium headless shell downloaded to the user cache (not the repo).
+**Verification:** playground typecheck, lint, 2 unit tests, `next build`. Live run (backend :3011, worker, playground :3000): Playwright 5/5 passed. Backend 11/11 still green. Background processes stopped afterwards.
+**Problems found and fixed:**
+- Port 3001 was taken by another project's container on this machine; the live run used PORT=3011 (default stays 3001). Not touched.
+- Socket.IO through the Next rewrite failed: Next redirected `/socket.io/` to `/socket.io` and engine.io answers 404 without the slash. Fixed with `skipTrailingSlashRedirect` and explicit rewrites. Long-polling transport only (rewrites do not proxy websockets).
+- Task progress never showed: the worker heartbeat (default leaseMs/3 = 5 s) was slower than the job. Worker heartbeat set to 1 s.
+- E2E races: sign-out check before the session loaded; badge text in tool names. Fixed in the spec (wait for either state; `data-tool` attribute).
+**Unattended decisions:**
+- Next `output: "standalone"` only when NEXT_STANDALONE=1 (Docker), so `next start` works locally.
+- In-process worker by default in the backend dev script, separate worker container in compose (WORKER=separate).
+**Status:** completed (Docker Compose is the next slice)

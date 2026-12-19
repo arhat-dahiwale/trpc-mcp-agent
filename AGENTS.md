@@ -43,7 +43,7 @@ pnpm build            # all packages
 pnpm typecheck
 pnpm lint
 pnpm test             # vitest
-pnpm test:e2e         # planned (Phase 7, playwright); no script exists yet
+pnpm test:e2e         # playwright against a running stack (docker compose up, or the dev script)
 pnpm check:publish    # publint + attw on built packages
 pnpm changeset        # add a release note for public changes
 ```
