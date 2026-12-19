@@ -116,6 +116,8 @@ Never share one toolset across users. To build the context on every tool call in
 
 Mark a slow procedure as a task. Clients that support the MCP Tasks extension (`io.modelcontextprotocol/tasks`, spec 2026-07-28) get a task id at once, can disconnect, and poll later, even after a restart. Other clients still wait for the result.
 
+Experimental: the durable-task APIs (and all of `@trpc-mcp/tasks-bullmq`) follow the MCP SDK's Tasks extension, which is experimental in SDK 2.6.0, and may change in a minor release.
+
 ```ts
 generate: t.procedure
   .meta({ mcp: { expose: true, description: "Generate a report", task: "optional" } })

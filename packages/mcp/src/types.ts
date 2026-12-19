@@ -13,6 +13,7 @@ import type {
  * Durable tasks over the MCP Tasks extension (`io.modelcontextprotocol/tasks`).
  * Only tools with `meta.mcp.task` are affected, and only on 2026-07-28
  * requests that declare the extension.
+ * @experimental The SDK's Tasks extension is experimental in 2.6.0; this may change in a minor release.
  */
 export interface McpTasksOptions<Ctx> {
   /** Where tasks live. `InMemoryTaskStore` for tests; a durable store in production. */
@@ -46,7 +47,10 @@ export interface McpServerIdentity<Ctx> {
   version: string;
   /** Optional instructions shown to MCP clients. */
   instructions?: string;
-  /** Enable durable tasks. Absent: `meta.mcp.task` is ignored and every tool runs as a normal call. */
+  /**
+   * Enable durable tasks. Absent: `meta.mcp.task` is ignored and every tool runs as a normal call.
+   * @experimental
+   */
   tasks?: McpTasksOptions<Ctx>;
 }
 

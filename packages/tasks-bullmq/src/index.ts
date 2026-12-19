@@ -5,6 +5,9 @@
  * BullMQ `TaskExecutor`. Run the MCP server with the store and executor
  * (submit only), and one or more workers with the store, the executor and
  * `createTaskRunner`.
+ *
+ * Experimental: like the MCP SDK's Tasks extension it builds on, this
+ * package may change in a minor release.
  */
 
 export { RedisTaskStore } from "./redis-store.js";

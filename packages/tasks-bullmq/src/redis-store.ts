@@ -20,12 +20,14 @@ import {
  * so does anything else with the same shape. Single Redis instance only:
  * the reconcile script touches keys it does not declare, which Redis Cluster
  * forbids.
+ * @experimental
  */
 export interface RedisLike {
   eval(script: string, numKeys: number, ...args: Array<string | number>): Promise<unknown>;
   hgetall(key: string): Promise<Record<string, string>>;
 }
 
+/** @experimental */
 export interface RedisTaskStoreOptions {
   redis: RedisLike;
   /** Key prefix. Default `trpc-mcp:tasks:`. */
@@ -163,6 +165,7 @@ const TASK_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
  * Redis itself persists; run it with AOF or RDB). Every state change is one
  * Lua script, so claim, heartbeat, settle and cancel are atomic and use the
  * Redis clock. Expiry uses native key expiry.
+ * @experimental
  */
 export class RedisTaskStore implements TaskStore {
   readonly #redis: RedisLike;

@@ -2,6 +2,8 @@
 
 A tool call normally lives as long as the request. Durable tasks let a client start a slow procedure, disconnect, and fetch the status or result later, even after the server and the worker restart. The protocol is the official MCP Tasks extension, `io.modelcontextprotocol/tasks` (spec 2026-07-28).
 
+> **Experimental.** The durable-task APIs and `@trpc-mcp/tasks-bullmq` follow the MCP SDK's Tasks extension, which is experimental in SDK 2.6.0. They may change in a minor release.
+
 ![Durable task flow](/diagrams/durable-task.svg)
 
 ## Mark a procedure

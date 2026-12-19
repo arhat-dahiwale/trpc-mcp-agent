@@ -1,36 +1,60 @@
 # API review (Phase 9, pre-freeze)
 
-Written during the unattended run on 2026-12-19. Nothing here is frozen yet: a human must approve the freeze list. Sizes come from `node scripts/bundle-size.mjs` (built ESM, minified, peers external).
+Written during the unattended run on 2026-12-19. Updated in run 2 (hardening, 2026-12-19): findings 1 to 4, 6 and 7 are fixed, finding 9 is deferred, and the freeze list below is rewritten to match the exports after those fixes. Nothing here is frozen yet: a human must approve the freeze list. Sizes come from `node scripts/bundle-size.mjs` (built ESM, minified, peers external).
 
 ## Proposed freeze list (stable for 1.0)
 
-| Package | Exports |
+Every export of the four stable packages is in exactly one of the three lists below (stable, experimental, not proposed). Checked against each package's `src/index.ts` after run 2 task 1f.
+
+| Package | Stable exports |
 |---|---|
-| `@trpc-mcp/core` | `createToolRegistry`, `ToolRegistry` (`definitions`, `list`, `resolve`, `call`, `router`), `RegistryOptions`, `McpMeta` (except `task`), `ToolDefinition`, `ToolInfo`, `ToolAnnotations`, `ToolCallResult`, `ToolErrorCode`, `ToolPolicy`, `TransportInfo`, `CallOptions` (except `awaitProcedure`), `McpToolContext`, `McpProgressEvent`, `JsonSchema`, `ProcedureType`, `sanitizeError`, `ToolRegistryError`, `zodToJsonSchema`, `SchemaConversionOptions`, `mcpProcedure`, `callTool`, `ExposedToolNames`, `ToolInputForName`, `ToolPathForName`, `DotToUnderscore`, `defaultNameStrategy`, `MAX_TOOL_NAME_LENGTH`, `TOOL_NAME_PATTERN` |
-| `@trpc-mcp/mcp` | `createMcpServer`, `serveStdio`, `createHttpHandler`, `McpServerOptions` (except `tasks`), `HttpHandlerOptions`, `TrpcMcpServer` |
-| `@trpc-mcp/ai-sdk` | `toAiSdkTools`, `AiSdkToolsOptions` |
-| `@trpc-mcp/otel` | `withTracing` and its options, span name and attribute names |
+| `@trpc-mcp/core` | `createToolRegistry`, `resolveToolRegistry`, `ToolRegistry` (`definitions`, `list`, `resolve`, `call`, `router`), `ToolSource`, `RegistryOptions`, `McpMeta` (except `mcp.task`), `ToolDefinition` (except `task`), `ToolInfo`, `ToolAnnotations`, `ToolCallResult`, `ToolCallSuccess`, `ToolCallFailure`, `ToolCallError`, `ToolErrorCode`, `ToolPolicy`, `TransportInfo`, `CallOptions` (except `awaitProcedure`), `McpToolContext`, `McpProgressEvent`, `JsonSchema`, `ProcedureType`, `sanitizeError`, `ToolRegistryError`, `zodToJsonSchema`, `SchemaConversionOptions`, `mcpProcedure`, `callTool`, `ExposedToolNames`, `ToolInputForName`, `ToolPathForName`, `DotToUnderscore`, `defaultNameStrategy`, `MAX_TOOL_NAME_LENGTH`, `TOOL_NAME_PATTERN` |
+| `@trpc-mcp/mcp` | `createMcpServer`, `serveStdio`, `createHttpHandler`, `McpServerOptions`, `McpServerIdentity` (except `tasks`), `HttpHandlerOptions`, `HttpAuthMode`, `TrpcMcpServer` |
+| `@trpc-mcp/ai-sdk` | `toAiSdkTools`, `AiSdkToolsOptions` (including `createCallContext`), `AiSdkToolCall` |
+| `@trpc-mcp/otel` | `withTracing`, `TracingOptions`, the span name `trpc-mcp.tool.call` and the attribute names listed in API.md |
 
-## Experimental (ship as `@experimental`, may change in a minor)
+Removed since run 1 (breaking, each with a changeset): `introspectRouter` (no longer exported), `meta.mcp.longRunning` and `ToolDefinition.longRunning`, `HttpHandlerOptions.suppressAuthWarning`. `McpServerOptions`, `HttpHandlerOptions` and `AiSdkToolsOptions` became type aliases (unions through `ToolSource`), so they can no longer be extended with `interface ... extends`.
 
-Everything durable-task related: `meta.mcp.task`, `ToolDefinition.task`, `CallOptions.awaitProcedure`, `TaskStore`, `TaskExecutor`, `TaskPrincipal`, `TaskView`, `TaskOutcome`, `InMemoryTaskStore`, `InProcessTaskExecutor`, `createTaskRunner`, `startTaskReconciler`, `normalizePrincipal`, `principalKey`, `McpServerOptions.tasks`, and all of `@trpc-mcp/tasks-bullmq`.
+## Experimental (tagged `@experimental` in TSDoc, may change in a minor)
+
+Everything durable-task related. Run 2 added the `@experimental` tag to each of these in the source, and API.md and the README say so.
+
+| Package | Experimental exports |
+|---|---|
+| `@trpc-mcp/core` | `McpMeta.mcp.task`, `ToolTaskMode`, `ToolDefinition.task`, `CallOptions.awaitProcedure`, `TaskStore`, `TaskExecutor`, `TaskRunner`, `TaskPrincipal`, `TaskClaimValue`, `TaskView`, `TaskStatus`, `TaskOutcome`, `CreateTaskParams`, `CreateTaskContext`, `ClaimedTask`, `WorkerLease`, `HeartbeatResult`, `ReconcileResult`, `InMemoryTaskStore`, `InMemoryTaskStoreOptions`, `InProcessTaskExecutor`, `InProcessTaskExecutorOptions`, `createTaskRunner`, `TaskRunnerOptions`, `startTaskReconciler`, `ReconcilerOptions`, `TaskReconciler`, `normalizePrincipal`, `principalKey`, `MAX_PRINCIPAL_SIZE`, `TaskPrincipalError`, `assertValidTtl`, `DEFAULT_RETENTION_MS`, `INTERRUPTED_FAILURE` |
+| `@trpc-mcp/mcp` | `McpServerIdentity.tasks`, `McpTasksOptions`, `DEFAULT_TASK_TTL_MS`, `DEFAULT_TASK_POLL_INTERVAL_MS` |
+| `@trpc-mcp/tasks-bullmq` | the whole package: `RedisTaskStore`, `RedisTaskStoreOptions`, `RedisLike`, `BullMqTaskExecutor`, `BullMqTaskExecutorOptions`, `TaskJobData` |
 
 Reason: the wire side is the SDK's `@modelcontextprotocol/server/ext/tasks`, itself marked experimental in 2.6.0 ("may change in a minor release while the extensions SEPs settle"). Our peer range `^2.6.0` accepts those minors; consider `~2.6.0` until the SDK drops the experimental tag.
 
+## Exported but not proposed for freeze (human decision before 1.0)
+
+`pathMatchesGlob`, `pathMatchesGlobs`, `deriveAnnotations` and `isZodV4Schema` (core). Only core itself and its tests use them. Recommendation: stop exporting them before 1.0, as was done for `introspectRouter`, or freeze them on purpose. Run 2 left them exported: removing them is breaking and no task asked for it.
+
 ## Findings
 
-Ordered by importance. "Breaking" means a change to a published signature.
+Ordered by importance. "Breaking" means a change to a published signature. Each finding ends with its status after run 2.
 
 1. **No way to pass a prebuilt registry to the adapters.** `createMcpServer`, `createHttpHandler`, `serveStdio` and `toAiSdkTools` each build their own registry from options. A registry wrapped with `withTracing` therefore cannot be used for MCP or AI SDK calls; the demo backend traces only playground and task-worker calls. Proposal (additive): accept `registry?: ToolRegistry<TRouter, Ctx>` in those options, used instead of building one.
+   **Fixed** (`aa46451`): every adapter takes `registry` (exclusive with router options at the type level, through `ToolSource`); `createHttpHandler` and `serveStdio` build the registry once instead of per request; the demo traces MCP and chat calls.
 2. **`ToolCallResult` is not a discriminated union.** `{ ok: boolean; data?; error? }` makes every consumer check `result.error?.code ?? "INTERNAL"`. Proposal (breaking, types only): `{ ok: true; data: unknown; durationMs } | { ok: false; error: { code; message }; durationMs }`. Do it before 1.0 or never.
+   **Fixed** (`5a9d641`): `ToolCallSuccess | ToolCallFailure`; the other branch's field is typed `never`.
 3. **`meta.mcp.longRunning` does nothing.** It is copied into `ToolDefinition` and read nowhere (T0 finding). Proposal: deprecate it in favour of `task`, or remove before 1.0.
+   **Fixed** (`196890b`): removed from `McpMeta` and `ToolDefinition`.
 4. **`introspectRouter` is public.** It exposes tRPC internals through our API, which makes a tRPC internals change a breaking change for us. Proposal: move it to an `/internal` subpath or stop exporting it.
+   **Fixed** (`b02aaaf`): no longer exported. No `/internal` subpath, because nothing outside core used it.
 5. **2025-era cancellation over stateless HTTP is not delivered** (same in SDK 1.x). Document prominently; a sessionful mode would fix it but is out of scope.
+   **Open, documented**: API.md (protocol mapping, "cancellation") and the docs site concepts page. Sessionful HTTP is still out of scope.
 6. **`createHttpHandler` auth warning is a source-code regex.** It fired on the demo backend, whose context does read auth (through Better Auth). Proposal: keep the warning, but say in the message how to silence it, or replace the heuristic with an explicit `auth: "none" | "custom"` option.
+   **Fixed** (`c5471bd`): required `auth: "custom" | "none"`, checked at runtime (`TypeError`); the regex warning and `suppressAuthWarning` are gone.
 7. **AI SDK context is per toolset, not per call.** Documented (T0), but easy to misuse in a server: one `toAiSdkTools` result shared across users would leak identity. Proposal: a `createContext`-per-`execute` option, or a louder TSDoc warning.
+   **Fixed** (`06477f3`): both. `createCallContext(call)` builds the context once per `execute` (the tool list still comes from the toolset's context; a throwing factory fails closed with `UNAUTHORIZED`), and the TSDoc, README, API.md and docs site warn against sharing a toolset across users.
 8. **`CallOptions.transport` is an open string.** Fine for tracing, but `"playground"` and `"task"` now appear in span attributes; document the known values.
+   **Documented** (run 2, task 1g): API.md lists the values the packages set (`stdio`, `http`, `ai-sdk`, `task`) and says other strings come from the caller. The type stays open on purpose.
 9. **`McpServerOptions.tasks.principal` is synchronous.** Fine for contexts that already hold the user; an async variant would need the SDK's principal hook to be async too (it is synchronous in 2.6.0).
+   **Deferred** (run 2 decision): no change before 1.0. The SDK's hook is still synchronous in 2.6.0, and the handler already awaits `createContext` before the SDK asks for the principal, so async lookups belong in `createContext` and `principal(ctx)` only reads the result. Revisit if the SDK makes its hook async. Because `tasks` is experimental, this can change in a minor release.
 10. **Package scope.** `@trpc-mcp/*` is unclaimed on npm (404 for `@trpc-mcp/core` and `@trpc-mcp/mcp` on 2026-12-17); the unscoped `trpc-mcp` is taken. The scope must be created before the first publish.
+    **Open, needs a human**: create the npm scope.
 
 ## Bundle size (PRD: core < 15 KB min+gzip)
 

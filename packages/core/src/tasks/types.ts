@@ -1,20 +1,30 @@
 /**
  * Durable task contracts (DURABLE_TASKS.md). Protocol-agnostic: no MCP
  * types appear here. The mcp package maps these to the Tasks extension.
+ *
+ * Every export here is experimental: it follows the MCP SDK's Tasks
+ * extension, itself experimental in 2.6.0, and may change in a minor release.
  */
 
 import type { ProcedureType, ToolCallResult } from "../types.js";
 
-/** Statuses mirror the MCP Tasks extension (`input_required` is out of scope). */
+/**
+ * Statuses mirror the MCP Tasks extension (`input_required` is out of scope).
+ * @experimental
+ */
 export type TaskStatus = "working" | "completed" | "failed" | "cancelled";
 
-/** A JSON value allowed in principal claims. */
+/**
+ * A JSON value allowed in principal claims.
+ * @experimental
+ */
 export type TaskClaimValue = string | number | boolean | readonly string[];
 
 /**
  * Serializable identity stored with a task. Never a token, cookie, header or
  * Request object: it is persisted and later used to rebuild a context in a
  * worker. `id` plus `tenantId` form the ownership key.
+ * @experimental
  */
 export interface TaskPrincipal {
   readonly id: string;
@@ -22,7 +32,10 @@ export interface TaskPrincipal {
   readonly claims?: Readonly<Record<string, TaskClaimValue>>;
 }
 
-/** What a client may see. `result` is set for `completed`, `failure` for `failed`. */
+/**
+ * What a client may see. `result` is set for `completed`, `failure` for `failed`.
+ * @experimental
+ */
 export interface TaskView {
   taskId: string;
   /** Tool name the task runs (visible to the owner only). */
@@ -42,6 +55,10 @@ export interface TaskView {
   failure?: { code: number; message: string };
 }
 
+/**
+ * What `TaskStore.create` stores.
+ * @experimental
+ */
 export interface CreateTaskParams {
   /** Tool name; resolved again (with policy) at execution time. */
   tool: string;
@@ -55,11 +72,19 @@ export interface CreateTaskParams {
   pollIntervalMs?: number;
 }
 
+/**
+ * A worker's claim on a running task.
+ * @experimental
+ */
 export interface WorkerLease {
   workerId: string;
   leaseMs: number;
 }
 
+/**
+ * What a worker gets from a successful `claim`.
+ * @experimental
+ */
 export interface ClaimedTask {
   taskId: string;
   tool: string;
@@ -68,6 +93,10 @@ export interface ClaimedTask {
   principal: TaskPrincipal;
 }
 
+/**
+ * How a task ended, as written by the runner.
+ * @experimental
+ */
 export type TaskOutcome =
   /** Any `ToolCallResult`, including errors, TIMEOUT and CANCELLED from a procedure that finished anyway. */
   | { kind: "completed"; result: ToolCallResult }
@@ -76,8 +105,16 @@ export type TaskOutcome =
   /** Infrastructure failure only. */
   | { kind: "failed"; code: number; message: string };
 
+/**
+ * Answer to a worker heartbeat.
+ * @experimental
+ */
 export type HeartbeatResult = "ok" | "cancel-requested" | "lost";
 
+/**
+ * What one `TaskStore.reconcile` pass did.
+ * @experimental
+ */
 export interface ReconcileResult {
   /** Tasks never claimed within the timeout; safe to submit again because claim is once-only. */
   unclaimed: string[];
@@ -92,6 +129,7 @@ export interface ReconcileResult {
  * are keyed by the principal's ownership key and answer `undefined`/`false`
  * for unknown, expired and foreign tasks alike. Execution-side methods are
  * called by the runner and reconciler only.
+ * @experimental
  */
 export interface TaskStore {
   /** Must not resolve before `get(taskId)` would succeed. */
@@ -120,10 +158,16 @@ export interface TaskStore {
   reconcile(opts: { unclaimedAfterMs: number }): Promise<ReconcileResult>;
 }
 
-/** Runs one task by id. Provided by core (`createTaskRunner`). */
+/**
+ * Runs one task by id. Provided by core (`createTaskRunner`).
+ * @experimental
+ */
 export type TaskRunner = (taskId: string) => Promise<void>;
 
-/** Moves task ids from the request that created them to wherever they run. */
+/**
+ * Moves task ids from the request that created them to wherever they run.
+ * @experimental
+ */
 export interface TaskExecutor {
   /** Resolves once the id is durably queued. Never runs the tool inside the caller's request. */
   submit(taskId: string): Promise<void>;
@@ -131,7 +175,10 @@ export interface TaskExecutor {
   stop(opts?: { drain?: boolean }): Promise<void>;
 }
 
-/** Builds a context for a worker from a stored principal. Separate from `createContext` by design. */
+/**
+ * Builds a context for a worker from a stored principal. Separate from `createContext` by design.
+ * @experimental
+ */
 export type CreateTaskContext<Ctx> = (
   principal: TaskPrincipal,
   info: { taskId: string; tool: string },

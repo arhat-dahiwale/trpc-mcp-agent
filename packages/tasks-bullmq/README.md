@@ -2,6 +2,8 @@
 
 Restart-safe durable tasks for `@trpc-mcp/core`: a Redis `TaskStore` and a BullMQ `TaskExecutor`.
 
+Experimental: this package follows the MCP SDK's Tasks extension (experimental in SDK 2.6.0) and may change in a minor release.
+
 ```ts
 import IORedis from "ioredis";
 import { createHttpHandler } from "@trpc-mcp/mcp";

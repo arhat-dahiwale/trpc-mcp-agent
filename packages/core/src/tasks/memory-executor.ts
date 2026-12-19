@@ -1,5 +1,6 @@
 import type { TaskExecutor, TaskRunner } from "./types.js";
 
+/** @experimental */
 export interface InProcessTaskExecutorOptions {
   /** Tasks run at the same time. Default 4. */
   concurrency?: number;
@@ -10,6 +11,7 @@ export interface InProcessTaskExecutorOptions {
  * restart-safe: queued and running tasks are lost when the process exits
  * (the reconciler then marks claimed ones `failed`, "Task interrupted", if
  * the store survives).
+ * @experimental
  */
 export class InProcessTaskExecutor implements TaskExecutor {
   readonly #queue: string[] = [];

@@ -1,8 +1,15 @@
 import type { TaskPrincipal } from "./types.js";
 
-/** Largest accepted serialized principal, in bytes (UTF-16 code units, close enough for a cap). */
+/**
+ * Largest accepted serialized principal, in bytes (UTF-16 code units, close enough for a cap).
+ * @experimental
+ */
 export const MAX_PRINCIPAL_SIZE = 4096;
 
+/**
+ * Thrown by `normalizePrincipal` for a principal that cannot be stored.
+ * @experimental
+ */
 export class TaskPrincipalError extends Error {
   override readonly name = "TaskPrincipalError";
 }
@@ -18,6 +25,7 @@ function isClaimValue(value: unknown): boolean {
  * instances (a `Request`, a `Date`), nested objects in claims, and anything
  * over `MAX_PRINCIPAL_SIZE` once serialized. It cannot detect a token stored
  * in a string: store the subject, never credentials.
+ * @experimental
  */
 export function normalizePrincipal(value: unknown): TaskPrincipal {
   if (
@@ -71,7 +79,10 @@ export function normalizePrincipal(value: unknown): TaskPrincipal {
   return principal;
 }
 
-/** The ownership key: id and tenant only, never claims (claims may change between requests). */
+/**
+ * The ownership key: id and tenant only, never claims (claims may change between requests).
+ * @experimental
+ */
 export function principalKey(principal: TaskPrincipal): string {
   return JSON.stringify([principal.tenantId ?? null, principal.id]);
 }

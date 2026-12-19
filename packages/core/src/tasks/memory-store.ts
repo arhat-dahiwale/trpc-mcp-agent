@@ -12,6 +12,7 @@ import type {
   WorkerLease,
 } from "./types.js";
 
+/** @experimental */
 export interface InMemoryTaskStoreOptions {
   /** Clock, for tests. Default `Date.now`. */
   now?: () => number;
@@ -42,11 +43,22 @@ interface TaskRecord {
   lastSubmittedCheckAt: number;
 }
 
+/**
+ * How long a finished task stays readable by default, ms (1 hour).
+ * @experimental
+ */
 export const DEFAULT_RETENTION_MS = 60 * 60 * 1000;
 
-/** Error code and message used for tasks whose worker went away. */
+/**
+ * Error code and message used for tasks whose worker went away.
+ * @experimental
+ */
 export const INTERRUPTED_FAILURE = { code: -32603, message: "Task interrupted" } as const;
 
+/**
+ * Throws a `RangeError` unless `ttlMs` is finite and positive.
+ * @experimental
+ */
 export function assertValidTtl(ttlMs: number): void {
   if (!Number.isFinite(ttlMs) || ttlMs <= 0) {
     throw new RangeError("Task ttlMs must be a finite positive number.");
@@ -71,6 +83,7 @@ function toView(record: TaskRecord): TaskView {
 /**
  * In-memory `TaskStore` for tests and local use. Not restart-safe: every
  * task is lost when the process exits.
+ * @experimental
  */
 export class InMemoryTaskStore implements TaskStore {
   readonly #records = new Map<string, TaskRecord>();

@@ -8,6 +8,7 @@ import type {
   WorkerLease,
 } from "./types.js";
 
+/** @experimental */
 export interface TaskRunnerOptions<Ctx> {
   store: TaskStore;
   // The runner only calls `call`; the router type is irrelevant here.
@@ -38,6 +39,7 @@ const CONTEXT_FAILED: ToolCallResult = {
  *   `ctx.mcp.signal` and waits for the procedure (D5).
  * - A lost lease means another party settled the task (`interrupted`); the
  *   runner then stops without writing.
+ * @experimental
  */
 export function createTaskRunner<Ctx>(options: TaskRunnerOptions<Ctx>): TaskRunner {
   const leaseMs = options.leaseMs ?? 30_000;
@@ -123,6 +125,7 @@ export function createTaskRunner<Ctx>(options: TaskRunnerOptions<Ctx>): TaskRunn
   };
 }
 
+/** @experimental */
 export interface ReconcilerOptions {
   store: TaskStore;
   executor: Pick<TaskExecutor, "submit">;
@@ -132,6 +135,7 @@ export interface ReconcilerOptions {
   intervalMs?: number;
 }
 
+/** @experimental */
 export interface TaskReconciler {
   /** One pass; resolves with what it did. */
   runOnce(): Promise<{ resubmitted: number; interrupted: number; expired: number }>;
@@ -143,6 +147,7 @@ export interface TaskReconciler {
  * a crash between `store.create` and `executor.submit` (tasks never claimed
  * are re-submitted; safe because `claim` is once-only), and workers that
  * died holding a lease (the store settles them `failed`, "Task interrupted").
+ * @experimental
  */
 export function startTaskReconciler(options: ReconcilerOptions): TaskReconciler {
   const unclaimedAfterMs = options.unclaimedAfterMs ?? 30_000;

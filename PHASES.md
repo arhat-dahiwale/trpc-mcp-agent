@@ -147,7 +147,7 @@ Report: [`reports/run-2/OVERNIGHT.md`](./reports/run-2/OVERNIGHT.md), security: 
 - [x] 1d. `introspectRouter` off the package root (finding 4)
 - [x] 1e. `createHttpHandler` explicit `auth` option, regex warning removed (finding 6)
 - [x] 1f. Per-call context for `toAiSdkTools` + warnings (finding 7)
-- [ ] 1g. Finding 9 deferred; freeze list rewritten
+- [x] 1g. Finding 9 deferred; freeze list rewritten; durable-task exports tagged `@experimental`
 - [ ] 2. MCP SDK pinned to `~2.6.0`; peer matrix re-run
 - [ ] 3. `pnpm ci:linux`: Node 20 and 22 on Linux with real Redis and Postgres
 - [ ] 4. `pnpm smoke:tarballs`: clean-room install of the packed packages

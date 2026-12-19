@@ -42,7 +42,15 @@ import {
 } from "@trpc-mcp/core";
 import type { McpTasksOptions } from "./types.js";
 
+/**
+ * Default task retention from creation, ms (1 hour).
+ * @experimental
+ */
 export const DEFAULT_TASK_TTL_MS = 60 * 60 * 1000;
+/**
+ * Default suggested client polling interval, ms.
+ * @experimental
+ */
 export const DEFAULT_TASK_POLL_INTERVAL_MS = 1000;
 
 type CallToolWireResult = {

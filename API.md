@@ -30,8 +30,14 @@ interface ToolRegistry<TRouter, Ctx> {
 interface CallOptions {
   signal?: AbortSignal;
   onProgress?: (p: { progress: number; total?: number; message?: string }) => void;
-  /** Logical transport name; used for tracing attributes ("stdio", "http", "ai-sdk", ...). */
-  transport?: "stdio" | "http" | "ai-sdk" | (string & {});
+  /**
+   * Logical transport name; used for tracing attributes. The packages set
+   * "stdio" and "http" (mcp), "ai-sdk" (ai-sdk) and "task" (task runner);
+   * any other string comes from your own calls (the demo uses "playground").
+   */
+  transport?: "stdio" | "http" | "ai-sdk" | "task" | (string & {});
+  /** @experimental Wait for the procedure to end after cancel/timeout and report what it did (task runner). */
+  awaitProcedure?: boolean;
 }
 
 interface RegistryOptions<TRouter, Ctx> {
@@ -211,7 +217,7 @@ function withTracing<TRegistry extends ToolRegistry>(
 | `trpc_mcp.tool.name` | tool name |
 | `trpc_mcp.tool.path` | procedure path |
 | `trpc_mcp.tool.type` | query or mutation |
-| `trpc_mcp.transport` | stdio, http, ai-sdk (from CallOptions.transport) |
+| `trpc_mcp.transport` | stdio, http, ai-sdk, task, or your own value (from CallOptions.transport) |
 | `trpc_mcp.result` | ok, error, denied |
 | `trpc_mcp.error.code` | on failure |
 | `trpc_mcp.io.input` / `trpc_mcp.io.output` | only with `recordIo: true`, truncated at `ioAttributeLimit` |
@@ -223,6 +229,8 @@ Tool input and output are **not** recorded by default. Exceptions are recorded b
 ## Durable tasks (T2)
 
 Protocol: MCP Tasks extension `io.modelcontextprotocol/tasks` (spec 2026-07-28), served through the SDK's `TasksExtension` (`@modelcontextprotocol/server/ext/tasks`, 2.6.0, experimental). Design and rules: DURABLE_TASKS.md.
+
+> **Experimental.** Every durable-task export (`meta.mcp.task`, `ToolDefinition.task`, `CallOptions.awaitProcedure`, the task types and classes in core, `McpServerIdentity.tasks` and `McpTasksOptions` in mcp, and all of `@trpc-mcp/tasks-bullmq`) is tagged `@experimental` and may change in a minor release while the SDK's Tasks extension is experimental.
 
 ### Opt-in per tool
 ```ts

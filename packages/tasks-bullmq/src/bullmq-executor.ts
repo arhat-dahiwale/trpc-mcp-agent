@@ -1,6 +1,7 @@
 import { Queue, Worker, type ConnectionOptions } from "bullmq";
 import type { TaskExecutor, TaskRunner } from "@trpc-mcp/core";
 
+/** @experimental */
 export interface BullMqTaskExecutorOptions {
   /**
    * BullMQ connection. With an `ioredis` instance, workers need
@@ -17,7 +18,10 @@ export interface BullMqTaskExecutorOptions {
   onError?: (error: Error) => void;
 }
 
-/** The only thing on the queue. Inputs and principals stay in the task store. */
+/**
+ * The only thing on the queue. Inputs and principals stay in the task store.
+ * @experimental
+ */
 export interface TaskJobData {
   taskId: string;
 }
@@ -31,6 +35,7 @@ export interface TaskJobData {
  * Verified against bullmq 6.5.4 types: `Queue.add(name, data, { jobId,
  * attempts, removeOnComplete, removeOnFail })`, `Worker(name, processor,
  * { connection, concurrency, maxStalledCount, prefix })`.
+ * @experimental
  */
 export class BullMqTaskExecutor implements TaskExecutor {
   readonly #options: BullMqTaskExecutorOptions;

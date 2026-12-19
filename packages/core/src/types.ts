@@ -36,12 +36,16 @@ export interface McpMeta {
      * Durable task mode (MCP Tasks extension). `"optional"`: a client that
      * declared the extension gets a task, others get a normal call.
      * `"required"`: clients without the extension get `-32021`. Absent: off.
+     * @experimental
      */
     task?: ToolTaskMode;
   };
 }
 
-/** Durable task mode for a tool. */
+/**
+ * Durable task mode for a tool.
+ * @experimental
+ */
 export type ToolTaskMode = "optional" | "required";
 
 /** MCP tool annotations. Defaults derive from the procedure type. */
@@ -83,7 +87,10 @@ export interface ToolDefinition {
   annotations: ToolAnnotations;
   tags: string[];
   timeoutMs?: number;
-  /** Durable task mode; absent when the tool never runs as a task. */
+  /**
+   * Durable task mode; absent when the tool never runs as a task.
+   * @experimental
+   */
   task?: ToolTaskMode;
 }
 
@@ -143,6 +150,7 @@ export interface CallOptions {
    * timeout aborted `ctx.mcp.signal`, and report what it actually did.
    * Default `false`: return CANCELLED/TIMEOUT immediately (abort race).
    * The task runner sets this (decision D5).
+   * @experimental
    */
   awaitProcedure?: boolean;
 }
