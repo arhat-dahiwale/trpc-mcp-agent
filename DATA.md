@@ -75,13 +75,13 @@ export type TransportInfo =
 | `ownerKey` | string | `principalKey(principal)`: JSON of `[tenantId ?? null, id]` |
 | `tool`, `toolType` | string, `query` \| `mutation` | resolved again with policy at execution |
 | `input` | JSON | deleted when the task becomes terminal |
-| `principal` | `TaskPrincipal` | plain JSON, 4 KB max, no tokens |
+| `principal` | `TaskPrincipal` | plain JSON, 4096 UTF-8 bytes max, no tokens |
 | `status` | `working` \| `completed` \| `failed` \| `cancelled` | terminal states never change |
 | `statusMessage` | string? | progress text, "Cancellation requested", "Task interrupted" |
 | `result` | `ToolCallResult`? | `completed` only, sanitized, includes tool errors |
 | `failure` | `{ code, message }`? | `failed` only (infrastructure) |
 | `createdAt`, `lastUpdatedAt` | ms | exposed as ISO 8601 |
-| `ttlMs` | number | finite; extended on settle by the retention window |
+| `ttlMs` | number | finite; extended on settle to at least `retentionMs` after completion (a result can outlive the requested TTL; the input never does) |
 | `claimedBy`, `leaseExpiresAt` | string?, ms? | set once by `claim`; a lapsed lease is settled `failed` by `reconcile` |
 | `cancelRequested` | boolean | D5: running mutations keep working until they end |
 

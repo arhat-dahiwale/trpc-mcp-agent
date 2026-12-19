@@ -64,7 +64,7 @@ Note: the `mcp` fragment is injected on every call (progress is a no-op sink whe
 - **Opt-in exposure:** nothing is visible by default.
 - **List is not security:** `call` always re-runs policy.
 - **Uniform denial:** denied and unknown both return `NOT_FOUND`.
-- **Error sanitization:** only a mapped code and a safe message leave the process. Stacks and context never do.
+- **Error sanitization:** only a mapped code and a safe message leave the process. Stacks and context never do. This covers tool results and the protocol level: a throwing `createContext`, a failing task store and a refused task principal all answer with fixed messages (see reports/run-2/SECURITY_REVIEW.md).
 - **Tracing privacy:** inputs and outputs not recorded unless enabled.
 - **HTTP transport:** requires the user to supply authentication in `createContext`. `createHttpHandler` requires an explicit `auth: "custom" | "none"` and throws without it, so an open endpoint is a visible choice in code. The library does not inspect the factory or authenticate anything itself.
 

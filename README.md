@@ -152,7 +152,8 @@ createHttpHandler({ router, name, version, createContext, auth: "custom",
   tasks: { store, executor, principal: (ctx) => (ctx.user ? { id: ctx.user.id } : undefined) } });
 startTaskReconciler({ store, executor });
 
-// Worker: rebuild a context from that identity; policy and middleware run again.
+// Worker: rebuild a context from that identity; middleware runs again. Give the worker's
+// registry the same options as the server's (policy included) so policy runs again too.
 await executor.start(createTaskRunner({ store, registry: createToolRegistry({ router, createContext }),
   createTaskContext: (principal) => loadUserContext(principal.id) }));
 ```

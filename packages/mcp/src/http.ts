@@ -2,7 +2,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { resolveToolRegistry } from "@trpc-mcp/core";
 import type { AnyRouter } from "@trpc/server";
 import type { McpServerOptions } from "./types.js";
-import { buildMcpServer } from "./server.js";
+import { buildMcpServer, contextOrUndefined } from "./server.js";
 
 /**
  * How an HTTP endpoint authenticates callers.
@@ -74,7 +74,8 @@ export function createHttpHandler<TRouter extends AnyRouter, Ctx>(
     const info = { transport: "http", request } as const;
     // With tasks, build the context first: the task principal must be known
     // synchronously when the SDK serves tasks/get, update and cancel.
-    const context = options.tasks !== undefined ? await options.createContext(info) : undefined;
+    const context =
+      options.tasks !== undefined ? await contextOrUndefined(options, info) : undefined;
     return buildMcpServer(options, info, {
       registry,
       ...(context !== undefined ? { context } : {}),

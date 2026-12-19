@@ -1,10 +1,12 @@
 import type { TaskPrincipal } from "./types.js";
 
 /**
- * Largest accepted serialized principal, in bytes (UTF-16 code units, close enough for a cap).
+ * Largest accepted serialized principal: UTF-8 bytes of its JSON form.
  * @experimental
  */
 export const MAX_PRINCIPAL_SIZE = 4096;
+
+const utf8 = new TextEncoder();
 
 /**
  * Thrown by `normalizePrincipal` for a principal that cannot be stored.
@@ -73,7 +75,8 @@ export function normalizePrincipal(value: unknown): TaskPrincipal {
     ...(raw.tenantId !== undefined ? { tenantId: raw.tenantId as string } : {}),
     ...(claims !== undefined ? { claims } : {}),
   };
-  if (JSON.stringify(principal).length > MAX_PRINCIPAL_SIZE) {
+  // Bytes, not string length: "é" is 1 UTF-16 unit but 2 bytes in Redis.
+  if (utf8.encode(JSON.stringify(principal)).length > MAX_PRINCIPAL_SIZE) {
     throw new TaskPrincipalError(`Task principal exceeds ${MAX_PRINCIPAL_SIZE} bytes.`);
   }
   return principal;

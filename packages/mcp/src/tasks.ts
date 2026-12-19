@@ -114,41 +114,56 @@ export function toSdkTaskStore(
   };
 
   return {
-    async create(params: SdkCreateTaskParams): Promise<Task> {
-      if (!isStoredContext(params.context) || params.principal === undefined) {
-        throw new Error("Task creation without a tool context or principal.");
-      }
-      const principal = normalizePrincipal(params.context.principal);
-      if (principalKey(principal) !== params.principal) {
-        throw new Error("Task principal does not match the request principal.");
-      }
-      const ttlMs = params.ttlMs ?? DEFAULT_TASK_TTL_MS;
-      assertValidTtl(ttlMs);
-      const view = await store.create({
-        tool: params.context.tool,
-        toolType: params.context.toolType,
-        input: params.context.input,
-        principal,
-        ttlMs,
-        ...(params.pollIntervalMs !== undefined ? { pollIntervalMs: params.pollIntervalMs } : {}),
-      });
-      return render(view) as Task;
-    },
-    async get(taskId: string, access?: TaskAccess): Promise<DetailedTask | undefined> {
-      if (access?.principal === undefined) return undefined;
-      const view = await store.get(taskId, access.principal);
-      return view === undefined ? undefined : render(view);
-    },
+    create: (params: SdkCreateTaskParams): Promise<Task> =>
+      guarded(async () => {
+        if (!isStoredContext(params.context) || params.principal === undefined) {
+          throw new Error("Task creation without a tool context or principal.");
+        }
+        const principal = normalizePrincipal(params.context.principal);
+        if (principalKey(principal) !== params.principal) {
+          throw new Error("Task principal does not match the request principal.");
+        }
+        const ttlMs = params.ttlMs ?? DEFAULT_TASK_TTL_MS;
+        assertValidTtl(ttlMs);
+        const view = await store.create({
+          tool: params.context.tool,
+          toolType: params.context.toolType,
+          input: params.context.input,
+          principal,
+          ttlMs,
+          ...(params.pollIntervalMs !== undefined ? { pollIntervalMs: params.pollIntervalMs } : {}),
+        });
+        return render(view) as Task;
+      }),
+    get: (taskId: string, access?: TaskAccess): Promise<DetailedTask | undefined> =>
+      guarded(async () => {
+        if (access?.principal === undefined) return undefined;
+        const view = await store.get(taskId, access.principal);
+        return view === undefined ? undefined : render(view);
+      }),
     // `input_required` is out of scope: acknowledge known tasks, ignore the answers.
-    async update(taskId: string, _responses: unknown, access?: TaskAccess): Promise<boolean> {
-      if (access?.principal === undefined) return false;
-      return store.exists(taskId, access.principal);
-    },
-    async cancel(taskId: string, access?: TaskAccess): Promise<boolean> {
-      if (access?.principal === undefined) return false;
-      return store.cancel(taskId, access.principal);
-    },
+    update: (taskId: string, _responses: unknown, access?: TaskAccess): Promise<boolean> =>
+      guarded(async () =>
+        access?.principal === undefined ? false : store.exists(taskId, access.principal),
+      ),
+    cancel: (taskId: string, access?: TaskAccess): Promise<boolean> =>
+      guarded(async () =>
+        access?.principal === undefined ? false : store.cancel(taskId, access.principal),
+      ),
   };
+}
+
+/**
+ * Run a store operation for the SDK. The SDK answers a thrown error with its
+ * message, and a store error can carry a Redis URL or a driver's internals,
+ * so the message is replaced with a fixed one (JSON-RPC -32603 on the wire).
+ */
+async function guarded<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch {
+    throw new Error("Task store unavailable.");
+  }
 }
 
 /** Per-connection task wiring: the SDK extension plus the `tools/call` decision. */
@@ -185,6 +200,16 @@ const anonymousTaskResult = (): CallToolWireResult => ({
   isError: true,
 });
 
+const taskCreationFailedResult = (): CallToolWireResult => ({
+  content: [
+    {
+      type: "text",
+      text: JSON.stringify({ code: "INTERNAL", message: "Task could not be created." }),
+    },
+  ],
+  isError: true,
+});
+
 export function createTaskWiring<Ctx>(
   options: McpTasksOptions<Ctx>,
   renderResult: (tool: string, result: ToolCallResult) => CallToolWireResult,
@@ -208,21 +233,28 @@ export function createTaskWiring<Ctx>(
         if (def.task === "required") throw missingCapability(def.name);
         return undefined; // "optional": today's behaviour, the call waits
       }
-      const rawPrincipal = options.principal(ctx);
-      if (rawPrincipal === undefined) {
-        return def.task === "required" ? anonymousTaskResult() : undefined;
+      let handle: TaskToolResult;
+      try {
+        const rawPrincipal = options.principal(ctx);
+        if (rawPrincipal === undefined) {
+          return def.task === "required" ? anonymousTaskResult() : undefined;
+        }
+        // Throws for identities that cannot be stored (too large, not plain JSON).
+        const principal = normalizePrincipal(rawPrincipal);
+        handle = await extension.create(sdkCtx, {
+          ttlMs,
+          pollIntervalMs,
+          context: {
+            tool: def.name,
+            toolType: def.type,
+            input: input as Record<string, unknown>,
+            principal: principal as unknown as Record<string, unknown>,
+          },
+        });
+      } catch {
+        // Nothing was stored (or the store is down). Say so without the cause.
+        return taskCreationFailedResult();
       }
-      const principal = normalizePrincipal(rawPrincipal);
-      const handle = await extension.create(sdkCtx, {
-        ttlMs,
-        pollIntervalMs,
-        context: {
-          tool: def.name,
-          toolType: def.type,
-          input: input as Record<string, unknown>,
-          principal: principal as unknown as Record<string, unknown>,
-        },
-      });
       try {
         await options.executor.submit(handle.taskId);
       } catch {

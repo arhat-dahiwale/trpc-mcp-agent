@@ -90,6 +90,7 @@ export class InMemoryTaskStore implements TaskStore {
   readonly #now: () => number;
   readonly #createTaskId: () => string;
   readonly #retentionMs: number;
+  #lastSweepAt = Number.NEGATIVE_INFINITY;
 
   constructor(options: InMemoryTaskStoreOptions = {}) {
     this.#now = options.now ?? Date.now;
@@ -112,6 +113,19 @@ export class InMemoryTaskStore implements TaskStore {
     return record;
   }
 
+  /**
+   * Delete every expired record, input and result included. Runs on create,
+   * so expired data does not wait for a read or a reconciler pass to leave
+   * memory; at most once per second of store time.
+   */
+  #sweep(now: number): void {
+    if (now - this.#lastSweepAt < 1000) return;
+    this.#lastSweepAt = now;
+    for (const [taskId, record] of this.#records) {
+      if (now >= record.createdAt + record.ttlMs) this.#records.delete(taskId);
+    }
+  }
+
   #owned(taskId: string, ownerKey: string): TaskRecord | undefined {
     const record = this.#live(taskId);
     return record !== undefined && record.ownerKey === ownerKey ? record : undefined;
@@ -130,6 +144,7 @@ export class InMemoryTaskStore implements TaskStore {
   async create(params: CreateTaskParams): Promise<TaskView> {
     assertValidTtl(params.ttlMs);
     const now = this.#now();
+    this.#sweep(now);
     const record: TaskRecord = {
       taskId: this.#createTaskId(),
       ownerKey: principalKey(params.principal),

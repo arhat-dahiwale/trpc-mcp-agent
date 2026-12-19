@@ -58,11 +58,11 @@ For tests and local use, `InMemoryTaskStore` and `InProcessTaskExecutor` from co
 ## Rules
 
 1. **Ownership.** A task belongs to the principal that created it. Anyone else, and any unknown or expired id, gets the same `-32602`.
-2. **No tokens in storage.** The principal is plain JSON (id, tenant, small claims), at most 4 KB. The worker rebuilds a context from it with `createTaskContext` and runs policy and middleware again.
+2. **No tokens in storage.** The principal is plain JSON (id, tenant, small claims), at most 4096 bytes. The worker rebuilds a context from it with `createTaskContext` and runs middleware again (and the policy, when the worker's registry has the same `policy` as the server: give it the same registry options).
 3. **Results.** Tool errors are `completed` with `isError: true`. `failed` means infrastructure: today, a worker that died holding its lease (`Task interrupted`).
 4. **Cancellation.** A queued task or a running query is cancelled at once. A running mutation receives the abort signal and stays `working` until the procedure really ends; then the real outcome is recorded.
 5. **No automatic retries.** A task is claimed once, ever. BullMQ jobs use `attempts: 1`; a stalled job is never re-run.
-6. **TTL.** Every task expires (default 1 hour from creation, extended by a retention window when it finishes). Inputs and results are deleted with it.
+6. **TTL.** Every task expires (default 1 hour from creation). Its input is deleted as soon as it ends; its result is kept for at least the store's `retentionMs` (default 1 hour) after it ends, which can be longer than the TTL. Set `retentionMs` as well if the TTL is a data-retention limit.
 7. **Progress** in task mode is the task's `statusMessage`; the spec carries no numeric progress for tasks.
 
 ## Repairing failures

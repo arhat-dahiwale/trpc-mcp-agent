@@ -3,6 +3,7 @@ import {
   principalKey,
   normalizePrincipal,
   resolveToolRegistry,
+  sanitizeError,
   type ToolCallResult,
   type ToolDefinition,
   type ToolRegistry,
@@ -94,6 +95,23 @@ export function createMcpServer<TRouter extends AnyRouter, Ctx>(
 }
 
 /**
+ * @internal Build the context up front for `createHttpHandler` and
+ * `serveStdio` (tasks need the principal synchronously), or leave it to the
+ * request handlers when createContext fails: they call it again and send a
+ * sanitized error, and task requests without a context fail closed.
+ */
+export async function contextOrUndefined<TRouter extends AnyRouter, Ctx>(
+  options: McpServerOptions<TRouter, Ctx>,
+  info: TransportInfo,
+): Promise<Ctx | undefined> {
+  try {
+    return await options.createContext(info);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * @internal Used by `createHttpHandler` and `serveStdio`, whose SDK factories
  * may be async: they build the context first so the task principal is known
  * synchronously, as the SDK's `TasksExtension` requires.
@@ -116,13 +134,40 @@ export function buildMcpServer<TRouter extends AnyRouter, Ctx>(
   async function getContext(): Promise<Ctx> {
     if (ctx !== undefined) return ctx;
     if (ctxPromise === undefined) {
-      ctxPromise = (async () => {
+      const building = (async () => {
         const built = await options.createContext(transportInfo);
         ctx = built;
         return built;
       })();
+      // A failed build is not cached: the next request on this connection retries.
+      building.catch(() => {
+        if (ctxPromise === building) ctxPromise = undefined;
+      });
+      ctxPromise = building;
     }
     return ctxPromise;
+  }
+
+  /**
+   * The request's context, or the sanitized form of whatever createContext
+   * threw. The SDK would otherwise send the raw error message to the client
+   * (a connection string, a token parser's complaint).
+   */
+  async function requestContext(): Promise<
+    { ok: true; ctx: Ctx } | { ok: false; error: { code: string; message: string } }
+  > {
+    try {
+      return { ok: true, ctx: await getContext() };
+    } catch (error) {
+      const sanitized = sanitizeError(error);
+      return {
+        ok: false,
+        error:
+          sanitized.code === "INTERNAL"
+            ? { code: "INTERNAL", message: "The request context could not be built." }
+            : sanitized,
+      };
+    }
   }
 
   const tasks =
@@ -133,10 +178,15 @@ export function buildMcpServer<TRouter extends AnyRouter, Ctx>(
           (tool, result) => toCallToolResult(result, hasOutputSchema(tool)),
           () => {
             if (ctx === undefined || options.tasks === undefined) return undefined;
-            const principal = options.tasks.principal(ctx);
-            return principal === undefined
-              ? undefined
-              : principalKey(normalizePrincipal(principal));
+            try {
+              const principal = options.tasks.principal(ctx);
+              return principal === undefined
+                ? undefined
+                : principalKey(normalizePrincipal(principal));
+            } catch {
+              // An identity that cannot be stored owns nothing: fail closed.
+              return undefined;
+            }
           },
         );
 
@@ -157,13 +207,22 @@ export function buildMcpServer<TRouter extends AnyRouter, Ctx>(
   }
 
   server.setRequestHandler("tools/list", async () => {
-    const currentCtx = await getContext();
-    const tools = await registry.list(currentCtx);
+    const context = await requestContext();
+    // The message is sanitized: generic, or one a TRPCError carried on purpose.
+    if (!context.ok) throw new Error(context.error.message);
+    const tools = await registry.list(context.ctx);
     return { tools: tools.map(toMcpTool) };
   });
 
   server.setRequestHandler("tools/call", async (request, sdkCtx) => {
-    const currentCtx = await getContext();
+    const context = await requestContext();
+    if (!context.ok) {
+      return {
+        content: [{ type: "text", text: JSON.stringify(context.error) }],
+        isError: true,
+      };
+    }
+    const currentCtx = context.ctx;
     const name = request.params.name;
     const input = request.params.arguments ?? {};
     const progressToken = request.params._meta?.progressToken;
