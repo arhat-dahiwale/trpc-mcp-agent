@@ -161,20 +161,33 @@ interface TrpcMcpServer<TRouter, Ctx> {
 
 ```ts
 async function toAiSdkTools<TRouter extends AnyRouter, Ctx>(
-  opts: ToolSource<TRouter, Ctx> & {
-    /** Use this context instead of calling createContext. */
-    context?: Ctx;
-    /** Receives progress events emitted via ctx.mcp.progress. */
-    onProgress?: (event: { progress: number; total?: number; message?: string }) => void;
-  }
+  opts: AiSdkToolsOptions<TRouter, Ctx>
 ): Promise<ToolSet>;
+
+type AiSdkToolsOptions<TRouter, Ctx> = ToolSource<TRouter, Ctx> & {
+  /** Use this context instead of calling createContext (lists tools; runs calls unless createCallContext is set). */
+  context?: Ctx;
+  /** Build the context for each tool call. The tool list still comes from context/createContext. */
+  createCallContext?: (call: AiSdkToolCall) => Ctx | Promise<Ctx>;
+  /** Receives progress events emitted via ctx.mcp.progress. */
+  onProgress?: (event: { progress: number; total?: number; message?: string }) => void;
+};
+
+interface AiSdkToolCall {
+  toolName: string;
+  /** ai's ToolExecutionOptions: toolCallId, messages, abortSignal, context (= toolsContext[toolName]). */
+  options: ToolExecutionOptions<unknown>;
+}
 ```
 
-- Each exposed, policy-visible procedure becomes `tool({ description, inputSchema, execute })`.
+> **Warning: the context decides who the caller is.** Without `createCallContext`, every call runs with the context the toolset was built with. Never cache one toolset and share it across users or requests: every user would act as the first one. Build the toolset per request, or pass `createCallContext`.
+
+- Each exposed, policy-visible procedure becomes `tool({ description, inputSchema, execute })`. The list is computed once, when the toolset is built, from `context` or `createContext({ transport: "ai-sdk" })`.
 - `inputSchema` is the procedure's JSON Schema via the AI SDK `jsonSchema()` helper (no client-side validation; tRPC validates on call).
-- `execute` calls `registry.call` with the supplied (or `createContext`-built) context and forwards the model loop's `abortSignal`.
+- `execute` calls `registry.call` with the call's context and forwards the model loop's `abortSignal`. The call's context is `createCallContext(call)` when given (once per `execute`), otherwise the toolset's context.
+- `createCallContext`: policy and middleware run again with the per-call context, so a caller with fewer rights than the build-time context gets `NOT_FOUND` or `UNAUTHORIZED` results; the model still sees the names and schemas visible to the build-time context, so build the toolset with the least privileged caller who should see them. Derive identity only from trusted server-side data (a closure over the request's session, or `toolsContext` you set), never from `options.messages`. If it throws, the procedure does not run and the model gets `{ error: { code: "UNAUTHORIZED", message: "Tool call context could not be built." } }`. ai 7 passes `toolsContext[toolName]` as `options.context`, but types `toolsContext` only for tools that declare a `contextSchema` (these tools do not), so passing it needs a cast.
 - Success returns the procedure's data as-is; failures return a structured `{ error: { code, message } }` result so the model can recover, rather than throwing.
-- Verified against `ai@7.0.161` (`tool({ inputSchema })`, `jsonSchema()`, `ToolSet`, `MockLanguageModelV4`).
+- Verified against `ai@7.0.161` (`tool({ inputSchema })`, `jsonSchema()`, `ToolSet`, `ToolExecutionOptions`, `toolsContext`, `MockLanguageModelV4`).
 
 ---
 

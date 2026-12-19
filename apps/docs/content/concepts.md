@@ -11,6 +11,7 @@ Every transport (MCP stdio, MCP HTTP, AI SDK, task workers) calls `registry.call
 - **Exposure** is opt-in per procedure. Mutations are never exposed implicitly.
 - **Policy** (`policy(ctx, tool) => boolean`) decides visibility per caller. It runs on `list` and again on every `call`. Unknown and hidden tools get the identical `NOT_FOUND` result.
 - **Authorization** stays in tRPC middleware. Policy is a visibility filter, never a replacement.
+- **Context** decides who the caller is. It is built once per stdio connection, once per HTTP request, and once per `toAiSdkTools()` toolset (or once per tool call with `createCallContext`). **A toolset built for one user must never serve another**: see the [AI SDK recipe](/recipes).
 
 ## Errors
 

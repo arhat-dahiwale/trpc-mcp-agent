@@ -105,9 +105,12 @@ const handler = createHttpHandler({
 import { toAiSdkTools } from "@trpc-mcp/ai-sdk";
 import { streamText } from "ai";
 
+// Build the toolset per request: every call runs as the context it was built with.
 const tools = await toAiSdkTools({ router: appRouter, createContext: () => ({ userId }) });
 const result = streamText({ model, tools, prompt: "Find my notes about pricing" });
 ```
+
+Never share one toolset across users. To build the context on every tool call instead (for example, to re-check a session), pass `createCallContext`; the tool list still comes from the toolset's context.
 
 ## Durable tasks
 

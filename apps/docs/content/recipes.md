@@ -53,6 +53,21 @@ const result = streamText({ model, tools, messages: await convertToModelMessages
 result.pipeUIMessageStreamToResponse(res);
 ```
 
+> **Warning:** the toolset runs every call as the context it was built with. Never cache one toolset and share it across users or requests: every user would act as the first one. Build it per request as above.
+
+To build the context per tool call (for example, to re-check a session that may be revoked during a long agent loop), add `createCallContext`:
+
+```ts
+const tools = await toAiSdkTools({
+  registry, createContext, context: ctx,              // ctx decides which tools are LISTED
+  createCallContext: () => contextFromHeaders(req.headers), // runs once per tool call
+});
+```
+
+- The tool list is still computed once from `context`. Policy and middleware run again with the per-call context, so a caller with fewer rights gets `NOT_FOUND` or `UNAUTHORIZED` results, but the model has already seen the names and schemas. Build the toolset with the least privileged caller who should see them.
+- Derive identity from trusted server-side data only (the request's session, or AI SDK `toolsContext` you set). Never from the chat messages: the model and the user control them.
+- If `createCallContext` throws, the tool does not run and the model gets `UNAUTHORIZED` without the error's details.
+
 Tools with `task: "required"` are not offered to the AI SDK.
 
 ## Durable report generation with BullMQ

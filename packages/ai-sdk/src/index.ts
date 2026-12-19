@@ -7,4 +7,4 @@
  */
 
 export { toAiSdkTools } from "./to-ai-sdk-tools.js";
-export type { AiSdkToolsOptions } from "./to-ai-sdk-tools.js";
+export type { AiSdkToolCall, AiSdkToolsOptions } from "./to-ai-sdk-tools.js";
