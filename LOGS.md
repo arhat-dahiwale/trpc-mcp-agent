@@ -595,3 +595,9 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 - `access: public` in changesets: required for free scoped publishing; reversible.
 - Freeze not applied: the brief says the freeze list is a proposal for review.
 **Status:** completed
+---
+## Session 13: 2026-12-19 | Kiro (unattended overnight run) | Final verification
+**Goal:** Uncached full checks; summary in OVERNIGHT.md; leave nothing running.
+**Verification (turbo --force, CI=true, Node 24.2.0, Redis + Postgres up):** typecheck 21/21; lint 16/16 + prettier clean; test 18/18 tasks, 221 tests passed, 0 failed, 0 skipped; build 8/8; check:publish 13/13 (publint + attw clean for all 5 packages). Playwright 5/5 against the compose stack earlier in the run.
+**Cleanup:** compose stack down (volumes kept); local `trpc-mcp-redis` and `trpc-mcp-postgres` containers stopped (not removed); no background processes left; temp logs deleted. Nothing pushed, merged, tagged or published.
+**Status:** completed. Stopped.
