@@ -341,7 +341,7 @@ importers:
   examples/backend:
     dependencies:
       '@modelcontextprotocol/server':
-        specifier: 2.6.0
+        specifier: ~2.6.0
         version: 2.6.0
       '@opentelemetry/api':
         specifier: 1.10.0
@@ -411,7 +411,7 @@ importers:
         version: 4.6.7
     devDependencies:
       '@modelcontextprotocol/client':
-        specifier: 2.6.0
+        specifier: ~2.6.0
         version: 2.6.0
       '@types/express':
         specifier: 5.0.6
@@ -460,7 +460,7 @@ importers:
         version: 4.6.7
     devDependencies:
       '@modelcontextprotocol/client':
-        specifier: 2.6.0
+        specifier: ~2.6.0
         version: 2.6.0
       '@trpc-mcp/test-utils':
         specifier: workspace:*
@@ -593,7 +593,7 @@ importers:
         version: 4.6.7
     devDependencies:
       '@modelcontextprotocol/client':
-        specifier: 2.6.0
+        specifier: ~2.6.0
         version: 2.6.0
       '@trpc-mcp/test-utils':
         specifier: workspace:*
@@ -701,10 +701,10 @@ importers:
         version: link:../core
     devDependencies:
       '@modelcontextprotocol/client':
-        specifier: 2.6.0
+        specifier: ~2.6.0
         version: 2.6.0
       '@modelcontextprotocol/server':
-        specifier: 2.6.0
+        specifier: ~2.6.0
         version: 2.6.0
       '@trpc-mcp/test-utils':
         specifier: workspace:*
@@ -769,10 +769,10 @@ importers:
         version: link:../core
     devDependencies:
       '@modelcontextprotocol/client':
-        specifier: 2.6.0
+        specifier: ~2.6.0
         version: 2.6.0
       '@modelcontextprotocol/server':
-        specifier: 2.6.0
+        specifier: ~2.6.0
         version: 2.6.0
       '@trpc-mcp/mcp':
         specifier: workspace:*

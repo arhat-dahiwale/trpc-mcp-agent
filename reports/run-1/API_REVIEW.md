@@ -25,7 +25,7 @@ Everything durable-task related. Run 2 added the `@experimental` tag to each of 
 | `@trpc-mcp/mcp` | `McpServerIdentity.tasks`, `McpTasksOptions`, `DEFAULT_TASK_TTL_MS`, `DEFAULT_TASK_POLL_INTERVAL_MS` |
 | `@trpc-mcp/tasks-bullmq` | the whole package: `RedisTaskStore`, `RedisTaskStoreOptions`, `RedisLike`, `BullMqTaskExecutor`, `BullMqTaskExecutorOptions`, `TaskJobData` |
 
-Reason: the wire side is the SDK's `@modelcontextprotocol/server/ext/tasks`, itself marked experimental in 2.6.0 ("may change in a minor release while the extensions SEPs settle"). Our peer range `^2.6.0` accepts those minors; consider `~2.6.0` until the SDK drops the experimental tag.
+Reason: the wire side is the SDK's `@modelcontextprotocol/server/ext/tasks`, itself marked experimental in 2.6.0 ("may change in a minor release while the extensions SEPs settle"). Run 2 (task 2) pinned the peer and dev ranges of `@modelcontextprotocol/server` and `/client` to `~2.6.0` (2.6.x patches only) so an SDK minor cannot change task behavior under a published release. Widen the range again once the SDK drops the experimental tag, after re-running the peer matrix against the new minor.
 
 ## Exported but not proposed for freeze (human decision before 1.0)
 
@@ -83,6 +83,20 @@ Tree-shaking works (`sideEffects: false`, ESM): importing only the registry drop
 | bullmq-latest | bullmq 6.7.15 | pass | 182 passed |
 
 Caveats: "latest" resolved one patch below the true latest for tRPC (11.37.2), ai (7.1.15) and BullMQ (6.7.16) because pnpm's minimum release age skips versions under a day old. The MCP SDK floor and latest are both 2.6.0 (the first release with `ext/tasks`), so there is no older MCP cell. Node 20 was not run locally (CI matrix covers it).
+
+### Re-run in run 2 (2026-12-19, after pinning the MCP SDK to `~2.6.0`)
+
+Same script, same cells, Redis up, on the run-2 code (tasks 1a to 1g). The test count grew from 182 to 201 with the new tests of task 1.
+
+| Cell | Resolved | Result | Tests |
+|---|---|---|---|
+| baseline | zod 4.6.7, @trpc/server 11.23.0, ai 7.0.161, MCP server/client 2.6.0 (range `~2.6.0`), bullmq 6.5.4 | pass | 201 passed, 0 skipped, 0 failed |
+| zod-3 | zod 3.25.76 | pass | 201 passed, 0 skipped, 0 failed |
+| trpc-latest | @trpc/server 11.37.1 | pass | 201 passed, 0 skipped, 0 failed |
+| ai-latest | ai 7.1.14 | pass | 201 passed, 0 skipped, 0 failed |
+| bullmq-latest | bullmq 6.7.15 | pass | 201 passed, 0 skipped, 0 failed |
+
+npm on 2026-12-19: `@modelcontextprotocol/server` and `/client` latest are still 2.6.0 (no 2.6.x patch, no 2.7), so `~2.6.0` and `^2.6.0` resolve to the same version today. The "latest" caveat above still applies (true latest: tRPC 11.37.2, ai 7.1.15, BullMQ 6.7.16). Node 20 and Linux are covered by `pnpm ci:linux` (task 3).
 
 ## Pack and publish dry run
 
