@@ -10,7 +10,8 @@
     },
     "lint": {},
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "passThroughEnv": ["REDIS_URL", "DATABASE_URL", "TASKS_REDIS_CONTAINER"]
     },
     "dev": {
       "dependsOn": ["^build"],

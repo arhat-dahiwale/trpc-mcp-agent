@@ -197,9 +197,10 @@ pnpm check:publish # publint + attw
 pnpm changeset    # record a release note
 pnpm dev          # demo backend + playground (needs Postgres and Redis, see examples/backend)
 pnpm test:e2e     # Playwright against a running demo stack
+pnpm ci:linux     # typecheck, lint, test, build, check:publish in node:20 and node:22 containers (Docker)
 ```
 
-Requirements: Node 20+, pnpm 12 (see `packageManager`), Docker (only for the bullmq example tests and the Phase 7 backend).
+Requirements: Node 20+ (CI runs 20 and 22; vitest 5 and `ai` 7 declare Node 22+, so prefer 22 or 24 for development), pnpm 12 (see `packageManager`), Docker (only for the Redis and Postgres tests and `pnpm ci:linux`). Redis and Postgres tests read `REDIS_URL` and `DATABASE_URL` (defaults `redis://127.0.0.1:6399` and the demo Postgres on port 5439) and are reported as skipped when the service is unreachable.
 
 ## Docs
 
