@@ -73,7 +73,7 @@ function makeHarness(
       const auth = info.transport === "http" ? info.request.headers.get("authorization") : null;
       return { user: auth?.startsWith("Bearer ") === true ? auth.slice(7) : null };
     },
-    suppressAuthWarning: true,
+    auth: "custom",
     ...(opts.withTasks === false
       ? {}
       : {

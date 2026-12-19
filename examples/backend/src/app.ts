@@ -126,9 +126,8 @@ export function createApp(events: AppEvents): Express {
     version: "0.1.0",
     instructions:
       "Demo organization tools. Authenticate with Authorization: Bearer <session token>.",
-    // Reads the bearer token / cookie via Better Auth (contextFromHeaders), which
-    // the source heuristic behind the auth warning cannot see.
-    suppressAuthWarning: true,
+    // createContext authenticates the bearer token / cookie via Better Auth.
+    auth: "custom",
     createContext: async (info) =>
       info.transport === "http"
         ? contextFromHeaders(info.request.headers)

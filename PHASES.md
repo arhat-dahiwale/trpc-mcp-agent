@@ -145,7 +145,7 @@ Report: [`reports/run-2/OVERNIGHT.md`](./reports/run-2/OVERNIGHT.md), security: 
 - [x] 1b. `ToolCallResult` discriminated on `ok` (finding 2)
 - [x] 1c. Remove `meta.mcp.longRunning` (finding 3)
 - [x] 1d. `introspectRouter` off the package root (finding 4)
-- [ ] 1e. `createHttpHandler` explicit `auth` option, regex warning removed (finding 6)
+- [x] 1e. `createHttpHandler` explicit `auth` option, regex warning removed (finding 6)
 - [ ] 1f. Per-call context for `toAiSdkTools` + warnings (finding 7)
 - [ ] 1g. Finding 9 deferred; freeze list rewritten
 - [ ] 2. MCP SDK pinned to `~2.6.0`; peer matrix re-run

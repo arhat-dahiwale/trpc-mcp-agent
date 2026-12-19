@@ -48,6 +48,7 @@ async function connect(user: string, withTasks: boolean) {
     router: jobsRouter,
     name: "bullmq-demo",
     version: "0.2.0",
+    auth: "custom",
     createContext: async (info) => {
       const auth = info.transport === "http" ? info.request.headers.get("authorization") : null;
       return { userId: auth?.startsWith("Bearer ") === true ? auth.slice(7) : null };

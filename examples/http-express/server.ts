@@ -46,6 +46,8 @@ const mcpHandler = createHttpHandler({
   router: appRouter,
   name: "express-demo",
   version: "0.1.0",
+  // createContext below authenticates the bearer token.
+  auth: "custom",
   createContext: async (info) => {
     if (info.transport !== "http") return { userId: null };
     const auth = info.request.headers.get("authorization") ?? "";

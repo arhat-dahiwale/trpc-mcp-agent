@@ -38,6 +38,7 @@ export const mcpHandler = createHttpHandler({
   router: appRouter,
   name: "next-demo",
   version: "0.1.0",
+  auth: "custom",
   createContext: async (info) => {
     if (info.transport !== "http") return { userId: null };
     // In a real app verify the session cookie or bearer token here.

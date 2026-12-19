@@ -120,9 +120,11 @@ type McpServerOptions<TRouter, Ctx> = ToolSource<TRouter, Ctx> & {
   tasks?: McpTasksOptions<Ctx>;
 };
 
+// "custom": createContext authenticates each request. "none": deliberately open.
+type HttpAuthMode = "custom" | "none";
+
 type HttpHandlerOptions<TRouter, Ctx> = McpServerOptions<TRouter, Ctx> & {
-  /** Silence the "context factory ignores auth" creation warning. */
-  suppressAuthWarning?: boolean;
+  auth: HttpAuthMode; // required; missing or unknown value -> TypeError at creation
 };
 
 interface TrpcMcpServer<TRouter, Ctx> {
@@ -137,7 +139,7 @@ interface TrpcMcpServer<TRouter, Ctx> {
 - **Registry source** (all three entry points and `toAiSdkTools`): pass registry options (`router`, `policy`, `include`, ...) and the adapter builds the registry, or pass `registry` (for example `withTracing(createToolRegistry(...))`) and it is used as is. The two are exclusive at the type level; `createContext` is required either way. `createHttpHandler` and `serveStdio` build the registry once, not per request.
 - `createMcpServer` returns the connected-wrapped low-level SDK `Server`; pass it any MCP SDK transport (stdio, in-memory, Streamable HTTP). A hand-connected server serves the 2025 era only; use `serveStdio` / `createHttpHandler` to serve 2026-07-28 as well. The package's peer dependency is `@modelcontextprotocol/server` ^2.6.0. The context is built once per connection via `createContext` (create a fresh server per HTTP request for per-request contexts).
 - `serveStdio` runs the SDK's `serveStdio` (era chosen from the connection's opening exchange: 2026-07-28 or the 2025 `initialize` handshake; one server and one context per connection), installs SIGINT/SIGTERM shutdown, and writes nothing to stdout (protocol channel only).
-- `createHttpHandler` returns a fetch-style handler built on the SDK's `createMcpHandler` (`@modelcontextprotocol/server` 2.6.0), which serves **both protocol eras from one endpoint**: the 2026-07-28 revision (per-request `_meta` envelope, no `initialize`) and 2025-era clients through the SDK's stateless legacy fallback. A fresh server per request; context per request from `info.request` headers. Runs unchanged on Node, Bun, Deno, Hono, Next.js Route Handlers, Cloudflare Workers. Clients must send `Accept: application/json, text/event-stream`. `GET` and `DELETE` are answered **405** by the handler itself (stateless mode has no session for an SSE stream to attach to or to terminate — and the SDK would otherwise open a never-completing SSE stream on `GET`; 405 is explicitly allowed by the MCP spec for servers without GET streams). Sessions (stateful mode) are out of scope for v0.x. The handler warns at creation when the context factory appears to ignore authentication (source heuristic; silence with `suppressAuthWarning`).
+- `createHttpHandler` returns a fetch-style handler built on the SDK's `createMcpHandler` (`@modelcontextprotocol/server` 2.6.0), which serves **both protocol eras from one endpoint**: the 2026-07-28 revision (per-request `_meta` envelope, no `initialize`) and 2025-era clients through the SDK's stateless legacy fallback. A fresh server per request; context per request from `info.request` headers. Runs unchanged on Node, Bun, Deno, Hono, Next.js Route Handlers, Cloudflare Workers. Clients must send `Accept: application/json, text/event-stream`. `GET` and `DELETE` are answered **405** by the handler itself (stateless mode has no session for an SSE stream to attach to or to terminate — and the SDK would otherwise open a never-completing SSE stream on `GET`; 405 is explicitly allowed by the MCP spec for servers without GET streams). Sessions (stateful mode) are out of scope for v0.x. `auth` is required and declares how the endpoint authenticates callers: `"custom"` means your `createContext` authenticates each request (the handler itself never authenticates anything), `"none"` makes an open endpoint an explicit choice. It replaces the earlier creation warning, which guessed from the `createContext` source text. A missing or unknown value throws a `TypeError` when the handler is created (JavaScript callers get no compile-time check). `auth: "none"` does not bypass middleware: tools still see the context `createContext` returns.
 
 **Protocol mapping** (verified against @modelcontextprotocol/server 2.6.0; the table applies to both eras unless noted)
 

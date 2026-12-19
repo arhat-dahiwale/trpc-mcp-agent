@@ -87,8 +87,11 @@ const handler = createHttpHandler({
   router: appRouter,
   name: "my-app",
   version: "1.0.0",
+  // Required: "custom" = createContext below authenticates; "none" = deliberately open.
+  auth: "custom",
   createContext: async (info) => {
-    // info.transport === "http" -> info.request is the Web Standard Request
+    if (info.transport !== "http") return { userId: null };
+    // info.request is the Web Standard Request being served.
     const token = info.request.headers.get("authorization") ?? "";
     return { userId: token === "Bearer ok" ? "u1" : null };
   },
@@ -125,7 +128,7 @@ const store = new RedisTaskStore({ redis });
 const executor = new BullMqTaskExecutor({ connection: redis });
 
 // MCP server: store the task with the caller's identity (never a token).
-createHttpHandler({ router, name, version, createContext,
+createHttpHandler({ router, name, version, createContext, auth: "custom",
   tasks: { store, executor, principal: (ctx) => (ctx.user ? { id: ctx.user.id } : undefined) } });
 startTaskReconciler({ store, executor });
 

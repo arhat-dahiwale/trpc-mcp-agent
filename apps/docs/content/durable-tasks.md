@@ -30,7 +30,7 @@ const executor = new BullMqTaskExecutor({ connection: redis });
 
 // MCP server
 createHttpHandler({
-  router, name, version, createContext,
+  router, name, version, createContext, auth: "custom",
   tasks: { store, executor, principal: (ctx) => (ctx.user ? { id: ctx.user.id, tenantId: ctx.orgId } : undefined) },
 });
 startTaskReconciler({ store, executor });

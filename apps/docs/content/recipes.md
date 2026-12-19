@@ -7,12 +7,15 @@ Enable the `bearer()` plugin, then build the context from the request headers. M
 ```ts
 const handler = createHttpHandler({
   router, name: "app", version: "1.0.0",
+  auth: "custom", // createContext below authenticates every request
   createContext: async (info) => {
     const session = info.transport === "http" ? await auth.api.getSession({ headers: info.request.headers }) : null;
     return { user: session?.user ?? null };
   },
 });
 ```
+
+`auth` is required. `"custom"` states that `createContext` authenticates; `"none"` declares a deliberately open endpoint. The handler never authenticates by itself, and a missing value throws when the handler is created.
 
 Full example: `examples/backend/src/context.ts`.
 

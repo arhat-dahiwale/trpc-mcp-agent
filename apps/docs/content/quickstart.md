@@ -54,6 +54,8 @@ const handler = createHttpHandler({
   router: appRouter,
   name: "my-app",
   version: "1.0.0",
+  // Required. "custom": createContext authenticates each request. "none": deliberately open.
+  auth: "custom",
   createContext: async (info) => {
     const token = info.transport === "http" ? info.request.headers.get("authorization") : null;
     return { userId: await verify(token) };

@@ -102,7 +102,7 @@ const appHandler = createHttpHandler<TestRouter, TestContext>({
     info.transport === "http" && info.request.headers.get("authorization") === "Bearer good-token"
       ? testContexts.member()
       : testContexts.anonymous(),
-  suppressAuthWarning: true,
+  auth: "custom",
 });
 
 const cancelHandler = createHttpHandler<typeof cancelRouter, CancelContext>({
@@ -110,7 +110,7 @@ const cancelHandler = createHttpHandler<typeof cancelRouter, CancelContext>({
   name: "era-http-cancel",
   version: "0.0.1",
   createContext: async () => ({}),
-  suppressAuthWarning: true,
+  auth: "none",
 });
 
 describe.each(ERAS)("HTTP, $label client", ({ expectedEra, options }) => {

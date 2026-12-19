@@ -66,7 +66,7 @@ Note: the `mcp` fragment is injected on every call (progress is a no-op sink whe
 - **Uniform denial:** denied and unknown both return `NOT_FOUND`.
 - **Error sanitization:** only a mapped code and a safe message leave the process. Stacks and context never do.
 - **Tracing privacy:** inputs and outputs not recorded unless enabled.
-- **HTTP transport:** requires the user to supply authentication in `createContext`. The library warns if the HTTP handler is created with no context auth.
+- **HTTP transport:** requires the user to supply authentication in `createContext`. `createHttpHandler` requires an explicit `auth: "custom" | "none"` and throws without it, so an open endpoint is a visible choice in code. The library does not inspect the factory or authenticate anything itself.
 
 ## 5. Long-running tools
 

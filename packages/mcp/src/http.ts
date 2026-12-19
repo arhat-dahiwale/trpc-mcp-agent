@@ -4,22 +4,29 @@ import type { AnyRouter } from "@trpc/server";
 import type { McpServerOptions } from "./types.js";
 import { buildMcpServer } from "./server.js";
 
+/**
+ * How an HTTP endpoint authenticates callers.
+ *
+ * - `"custom"`: your `createContext` authenticates every request (reads the
+ *   `Authorization` header, a cookie or a session from `info.request`), and
+ *   your tRPC middleware rejects callers it does not accept.
+ * - `"none"`: the endpoint is deliberately open. Anyone who can reach it can
+ *   call every exposed tool that your middleware allows for an anonymous
+ *   context. Use it for local development or tools that are safe to publish.
+ */
+export type HttpAuthMode = "custom" | "none";
+
 export type HttpHandlerOptions<TRouter extends AnyRouter, Ctx> = McpServerOptions<TRouter, Ctx> & {
   /**
-   * The handler warns on creation when the context factory looks like it
-   * ignores authentication (a source-code heuristic, not a guarantee).
-   * Set to true to silence that warning.
+   * Required: how this endpoint authenticates callers (see {@link HttpAuthMode}).
+   * The handler does not authenticate anything itself; the option makes an
+   * open endpoint an explicit choice in code instead of an accident.
    */
-  suppressAuthWarning?: boolean;
+  auth: HttpAuthMode;
 };
 
-function looksLikeItReadsAuth(fn: (...args: never[]) => unknown): boolean {
-  try {
-    const source = fn.toString();
-    return /authorization|bearer|cookie|session|token|auth|api[-_]?key|x-api/i.test(source);
-  } catch {
-    return true; // opaque function: assume the author knows what they are doing
-  }
+function isAuthMode(value: unknown): value is HttpAuthMode {
+  return value === "custom" || value === "none";
 }
 
 /**
@@ -39,21 +46,19 @@ function looksLikeItReadsAuth(fn: (...args: never[]) => unknown): boolean {
  *
  * Security notes:
  * - Authentication is entirely in YOUR `createContext` (read the
- *   `Authorization` header from `info.request`). The handler warns on
- *   creation when the factory looks like it ignores auth.
+ *   `Authorization` header from `info.request`). `auth` is required so that
+ *   an unauthenticated endpoint (`auth: "none"`) is always a visible choice.
  * - Errors never include stacks or internals (sanitized by the registry).
+ *
+ * @throws TypeError when `options.auth` is not `"custom"` or `"none"`.
  */
 export function createHttpHandler<TRouter extends AnyRouter, Ctx>(
   options: HttpHandlerOptions<TRouter, Ctx>,
 ): (req: Request) => Promise<Response> {
-  if (
-    options.suppressAuthWarning !== true &&
-    looksLikeItReadsAuth(options.createContext as unknown as (...args: never[]) => unknown) ===
-      false
-  ) {
-    // Diagnostics only; stderr-bound via console.warn. Never part of responses.
-    console.warn(
-      "[trpc-mcp] createHttpHandler: the provided createContext does not appear to read any authentication material (headers/tokens/cookies). MCP over HTTP without authentication exposes the exposed tools to anyone who can reach the endpoint.",
+  // Checked at runtime too: JavaScript callers get no compile-time error.
+  if (!isAuthMode((options as { auth?: unknown }).auth)) {
+    throw new TypeError(
+      'createHttpHandler: options.auth is required and must be "custom" (createContext authenticates each request) or "none" (the endpoint is deliberately open).',
     );
   }
 

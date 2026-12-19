@@ -14,7 +14,7 @@ const executor = new BullMqTaskExecutor({ connection: redis });
 
 // MCP server process: create tasks, repair missed submits and dead workers.
 const handler = createHttpHandler({
-  router, name: "app", version: "1.0.0", createContext,
+  router, name: "app", version: "1.0.0", createContext, auth: "custom",
   tasks: { store, executor, principal: (ctx) => (ctx.user ? { id: ctx.user.id, tenantId: ctx.orgId } : undefined) },
 });
 startTaskReconciler({ store, executor });

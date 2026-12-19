@@ -44,6 +44,7 @@ const mcpHandler = createHttpHandler({
   router: appRouter,
   name: "hono-demo",
   version: "0.1.0",
+  auth: "custom",
   createContext: async (info) => {
     if (info.transport !== "http") return { userId: null };
     const auth = info.request.headers.get("authorization") ?? "";

@@ -95,6 +95,7 @@ if (process.env.ROLE === "worker") {
     router,
     name: "restart-fixture",
     version: "0.0.1",
+    auth: "custom",
     createContext: async (info) => {
       const auth = info.transport === "http" ? info.request.headers.get("authorization") : null;
       return { user: auth?.startsWith("Bearer ") === true ? auth.slice(7) : null };

@@ -58,7 +58,7 @@ describe("registry option", () => {
       createContext: () => testContexts.member(),
       name: "t",
       version: "0",
-      suppressAuthWarning: true,
+      auth: "none",
     });
     const client = new Client(
       { name: "c", version: "0" },
