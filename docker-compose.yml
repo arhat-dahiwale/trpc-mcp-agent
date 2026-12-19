@@ -20,6 +20,11 @@ x-backend-env: &backend-env
   TASKS_PREFIX: "demo:"
   # The observability profile runs a collector here; without it, exports fail quietly.
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+  # Optional: a real chat model when one of these keys is set in your shell
+  # (Anthropic wins if both are); otherwise the scripted demo model.
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  CHAT_MODEL: ${CHAT_MODEL:-}
 
 services:
   postgres:

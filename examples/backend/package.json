@@ -16,6 +16,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "4.0.95",
+    "@ai-sdk/openai": "4.0.107",
     "@trpc-mcp/ai-sdk": "workspace:*",
     "@trpc-mcp/core": "workspace:*",
     "@trpc-mcp/mcp": "workspace:*",

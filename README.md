@@ -173,6 +173,8 @@ docker compose --profile observability up --build  # + Grafana on http://localho
 
 Sign in as one of four demo roles (owner, admin, member, viewer) and watch the visible tools change. Run `reports_generate` as a durable task, chat with the tools, and connect any MCP client to `http://localhost:3000/mcp` with the session token from the MCP tab. Demo data only: the seeded users share a published password.
 
+The chat uses a scripted model by default (no key, no network). Set `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` in your shell before `docker compose up` to chat with a real model instead (`CHAT_MODEL` picks the model id). Keep that stack local: anyone who can sign in, and the demo password is published, spends your key.
+
 <!-- README GIF placeholder: record the playground (sign in as viewer, then admin; run a durable task; chat). Not recordable in an unattended run. -->
 
 ![Architecture](./apps/docs/public/diagrams/architecture.svg)
@@ -227,6 +229,8 @@ Requirements: Node 20+ (CI runs 20 and 22; vitest 5 and `ai` 7 declare Node 22+,
 - [DATA.md](./DATA.md) types and database schema
 - [PHASES.md](./PHASES.md) roadmap
 - [AGENTS.md](./AGENTS.md) rules for AI coding agents
+- [CONTRIBUTING.md](./CONTRIBUTING.md) setup, checks and conventions
+- [SECURITY.md](./SECURITY.md) how to report a vulnerability
 - [LOGS.md](./LOGS.md) agent session log
 
 ## License

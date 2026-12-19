@@ -263,7 +263,7 @@ class InMemoryTaskStore implements TaskStore    // options: { now?, createTaskId
 class InProcessTaskExecutor implements TaskExecutor // options: { concurrency? }; not restart-safe
 function createTaskRunner<Ctx>(o: { store; registry; createTaskContext: (p: TaskPrincipal, info: { taskId; tool }) => Ctx | Promise<Ctx>; workerId?; leaseMs?; heartbeatMs? }): TaskRunner;
 function startTaskReconciler(o: { store; executor; unclaimedAfterMs?; intervalMs? }): { runOnce(); stop() };
-function normalizePrincipal(value: unknown): TaskPrincipal; // plain JSON only, <= 4 KB
+function normalizePrincipal(value: unknown): TaskPrincipal; // plain JSON only, <= MAX_PRINCIPAL_SIZE (4096 UTF-8 bytes)
 function principalKey(p: TaskPrincipal): string;          // ownership key: tenantId + id
 ```
 - `registry.resolve(name, ctx)`: policy-aware lookup; unknown and denied both give `undefined`.
@@ -376,7 +376,7 @@ Implemented in `examples/backend` (Phase 7). Visibility follows the DATA.md matr
 | GET | `/api/tool-calls` | Paginated call log (`?tool=&status=&cursor=`) |
 | GET | `/api/stats/latency` | Aggregated latency per tool for ECharts |
 | GET | `/api/stats/usage` | Call counts over time |
-| POST | `/api/chat` | AI SDK streaming chat endpoint (`streamText` with exposed tools; UI message stream). Uses a scripted demo model unless a real provider is wired in |
+| POST | `/api/chat` | AI SDK streaming chat endpoint (`streamText` with exposed tools; UI message stream). Uses a real model when `ANTHROPIC_API_KEY` (`claude-haiku-4-5`) or `OPENAI_API_KEY` (`gpt-5-mini`) is set (Anthropic first; `CHAT_MODEL` overrides the id), otherwise a scripted demo model that needs no key |
 | GET | `/api/me` | Current user, organization and role |
 | POST | `/api/tasks` | Start a durable task `{ tool, input }` (tools with `meta.mcp.task` only); 202 with the task |
 | GET | `/api/tasks/:id` | Task status (owner only; others get 404) |

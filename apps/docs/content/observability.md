@@ -11,6 +11,17 @@
 | `trpc_mcp.result` | ok, error, denied |
 | `trpc_mcp.error.code` | on failure |
 
+Give the wrapped registry to every adapter so MCP, AI SDK and task-worker calls produce the same spans:
+
+```ts
+const registry = withTracing(createToolRegistry({ router, createContext, policy }));
+createHttpHandler({ registry, createContext, name, version, auth: "custom" });
+const tools = await toAiSdkTools({ registry, createContext, context: ctx });
+createTaskRunner({ store, registry, createTaskContext });
+```
+
+With `registry`, the router options (`router`, `policy`, `include`, ...) cannot be passed again: the registry already carries them. Inputs and outputs are not recorded unless `withTracing(registry, { recordIo: true })`.
+
 ## Demo dashboards
 
 The demo stack has an observability profile:

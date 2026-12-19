@@ -1,8 +1,8 @@
 /**
  * A scripted "demo model" so the chat works with no API key and no network:
  * it picks one of the tools it was offered from keywords in the last user
- * message, then summarizes the tool result. Swap in a real provider for
- * real conversations (any AI SDK `LanguageModel`).
+ * message, then summarizes the tool result. chat-provider.ts uses a real
+ * model instead when ANTHROPIC_API_KEY or OPENAI_API_KEY is set.
  *
  * Implements the LanguageModelV4 shape (verified against @ai-sdk/provider
  * 4.0.35 via ai 7.0.161: specificationVersion "v4", doGenerate/doStream,

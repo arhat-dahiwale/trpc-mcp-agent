@@ -23,7 +23,7 @@ import express, {
   type Response as ExpressResponse,
 } from "express";
 import { auth } from "./auth.js";
-import { demoModel } from "./chat-model.js";
+import { selectChatModel } from "./chat-provider.js";
 import { contextFromHeaders, taskPrincipal, type AppContext } from "./context.js";
 import { pool } from "./db/client.js";
 import { redis, registry, taskExecutor, taskStore } from "./infra.js";
@@ -101,6 +101,9 @@ const requireOrg = (
 
 export function createApp(events: AppEvents): Express {
   const app: Express = express();
+  // A real model when ANTHROPIC_API_KEY or OPENAI_API_KEY is set, else the scripted one.
+  const chat = selectChatModel();
+  console.warn(`[backend] chat model: ${chat.provider} (${chat.modelId})`);
 
   // Better Auth reads the raw body itself: mount before express.json().
   app.all("/api/auth/{*splat}", toNodeHandler(auth));
@@ -300,7 +303,7 @@ export function createApp(events: AppEvents): Express {
         createContext: () => ctx,
       });
       const result = streamText({
-        model: demoModel,
+        model: chat.model,
         system: "You are the demo organization assistant. Use the tools you are given.",
         messages: await convertToModelMessages(messages),
         tools,

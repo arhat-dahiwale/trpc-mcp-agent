@@ -153,7 +153,7 @@ Report: [`reports/run-2/OVERNIGHT.md`](./reports/run-2/OVERNIGHT.md), security: 
 - [x] 4. `pnpm smoke:tarballs`: clean-room install of the packed packages (14/14 checks; README install lines and the durable-task snippet fixed)
 - [x] 5. 2026-07-28 client and cross-user task tests for the Hono, Express and Next examples (in-memory `report` task in each; Next gets vitest)
 - [x] 6. Security review with negative tests (28 new tests; S1-S4 fixed, S6, S12, S13, S15 open: see the review)
-- [ ] 7. Docs match the code; optional real chat model; CONTRIBUTING, SECURITY, issue templates
+- [x] 7. Docs match the code; optional real chat model; CONTRIBUTING, SECURITY, issue templates (no API key on this machine: only the scripted model ran)
 
 ## Backlog
 - tRPC subscriptions

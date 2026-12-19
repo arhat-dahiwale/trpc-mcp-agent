@@ -32,9 +32,10 @@
 | core | peer: `@trpc/server`, `zod` | Introspection, schema conversion, registry, policy, invocation, error mapping |
 | mcp | core; peer: MCP SDK | Protocol adapters and transports |
 | ai-sdk | core; peer: `ai` | `ToolSet` generation |
-| otel | core; `@opentelemetry/api` | Tracing wrapper |
+| otel | core; peer: `@opentelemetry/api` | Tracing wrapper |
+| tasks-bullmq | core; peer: `bullmq` | Redis `TaskStore` and BullMQ `TaskExecutor` for durable tasks (experimental) |
 
-Rules: adapters depend on core, never on each other. Core imports no adapter.
+Rules: adapters depend on core, never on each other. Core imports no adapter. Every adapter takes registry options or a prebuilt `registry` (`ToolSource`), so one wrapped registry (for example `withTracing`) can serve MCP, the AI SDK and task workers.
 
 ## 3. Core flow
 
@@ -73,15 +74,15 @@ Note: the `mcp` fragment is injected on every call (progress is a no-op sink whe
 - Every call receives the `ctx.mcp` capability (injected by the registry, merged with user context).
 - `ctx.mcp.progress(value, total?, message?)` emits MCP `notifications/progress` when the client supplied a progress token, and calls `onProgress` for the AI SDK path.
 - `ctx.mcp.signal` is an `AbortSignal` linked to MCP cancellation and `timeoutMs`.
-- In the example backend, the procedure enqueues a BullMQ job, then polls Redis `progress:{jobId}` and forwards updates until completion.
+- In the example backend, `reports_generate` is a durable task (`meta.mcp.task: "optional"`) on `RedisTaskStore` and `BullMqTaskExecutor`; in task mode its progress becomes the task's `statusMessage`.
 
 ### Durable tasks (T2)
 
 ```
 tools/call (2026-07-28, client declared io.modelcontextprotocol/tasks, tool has meta.mcp.task)
   1. registry.resolve(name, ctx)            policy; hidden/unknown -> normal NOT_FOUND result
-  2. principal = tasks.principal(ctx)       JSON only; anonymous -> no task
-  3. TasksExtension.create -> store.create  durable before the response
+  2. principal = tasks.principal(ctx)       JSON only, <= 4096 bytes; anonymous -> no task
+  3. TasksExtension.create -> store.create  durable before the response; any failure -> sanitized tool error
   4. executor.submit(taskId)                only the id travels; failure is repaired by the reconciler
   5. CreateTaskResult (resultType: "task")
 
@@ -134,7 +135,7 @@ Browser (Next.js)
               │
 Express server
   ├─ /api/auth/* (Better Auth, orgs + roles)
-  ├─ /trpc (app router, middleware: auth, org, rate limit)
+  ├─ /trpc (app router, middleware: auth, org role; Better Auth rate-limits sign-in)
   ├─ /mcp (Streamable HTTP via createHttpHandler)
   ├─ Socket.IO + Redis adapter
   └─ BullMQ producer ──► Worker process (report generation)
@@ -148,7 +149,8 @@ Express server
 - tsup per package: ESM + CJS + `.d.ts`; `exports` map with `types` first.
 - Validate with `publint` and `@arethetypeswrong/cli` in CI.
 - Changesets drive version PRs; publish job uses npm provenance.
-- CI matrix: Node 20/22 × Zod 3/4 × tRPC latest 11.x.
+- CI matrix (GitHub Actions): Node 20/22 × Zod 3/4 tests, plus lint, typecheck, build and publish checks on Node 22.
+- Local gates: `pnpm peer-matrix` (zod 3, latest tRPC, ai and BullMQ), `pnpm ci:linux` (all checks on Linux, Node 20 and 22, real Redis and Postgres, in Docker), `pnpm smoke:tarballs` (the packed packages in a clean project, running the README).
 
 ## 9. Testing strategy
 
@@ -158,6 +160,8 @@ Express server
 | Type | Vitest `expectTypeOf` | Inference of tool names and inputs |
 | Contract | Vitest + MCP SDK client | Full protocol round trips via in-memory transport |
 | Integration | Vitest | Example router with middleware and auth contexts |
+| Security | Vitest (`security.test.ts` in core, mcp, tasks-bullmq) | Negative tests: hidden tools, foreign and expired tasks, error leaks, oversized principals, tampered headers |
+| Packaging | `pnpm smoke:tarballs` | The packed tarballs in a clean project, running the README |
 | E2E | Playwright | Playground flows, role-based visibility |
 
 ## 10. Key decisions (ADR summary)
@@ -172,3 +176,5 @@ Express server
 | 6 | No auth package | Context already carries identity |
 | 7 | Isolate tRPC internals in one file | Contain breakage on tRPC changes |
 | 8 | Serve both MCP protocol eras via the SDK's `createMcpHandler` / `serveStdio` (hard switch to `@modelcontextprotocol/server` 2.x) | 2026-07-28 is needed for the Tasks extension; nothing is published yet, so no 1.x compatibility is kept |
+| 9 | Durable tasks are experimental; the MCP SDK peer is `~2.6.0` | The SDK's Tasks extension is experimental and may change in a minor |
+| 10 | `createHttpHandler` requires `auth: "custom" \| "none"` | An open endpoint must be a visible decision, not the result of a guess about the context factory |
