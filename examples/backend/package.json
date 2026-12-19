@@ -1,0 +1,47 @@
+{
+  "name": "@trpc-mcp/examples-backend",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Demo backend: Express + tRPC + Drizzle/Postgres + Better Auth (orgs, roles) + durable tasks on Redis/BullMQ + Socket.IO. Never published.",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "worker": "tsx src/worker-main.ts",
+    "migrate": "tsx src/migrate.ts",
+    "seed": "tsx src/seed.ts",
+    "db:generate": "drizzle-kit generate",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@trpc-mcp/ai-sdk": "workspace:*",
+    "@trpc-mcp/core": "workspace:*",
+    "@trpc-mcp/mcp": "workspace:*",
+    "@trpc-mcp/tasks-bullmq": "workspace:*",
+    "@modelcontextprotocol/server": "2.6.0",
+    "@socket.io/redis-adapter": "8.3.0",
+    "@trpc/server": "11.23.0",
+    "ai": "7.0.161",
+    "better-auth": "1.7.30",
+    "bullmq": "6.5.4",
+    "drizzle-orm": "0.45.4",
+    "express": "5.3.0",
+    "ioredis": "6.0.0",
+    "pg": "8.23.1",
+    "socket.io": "4.8.4",
+    "tsx": "4.23.15",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/express": "5.0.6",
+    "@types/node": "24.10.1",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
+    "socket.io-client": "4.8.4",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}

@@ -318,12 +318,14 @@ Application procedures used as tools:
 | Procedure | Type | Exposed | Notes |
 |---|---|---|---|
 | `notes.search` | query | yes | `{ query: string, limit?: number }` |
-| `notes.create` | mutation | yes | `{ title, body, tags? }` |
+| `notes.create` | mutation | yes | `{ title, body, tags? }`, not viewers |
 | `notes.delete` | mutation | yes | destructive hint, admin and owner only |
 | `tasks.list` | query | yes | `{ status? }` |
-| `tasks.update` | mutation | yes | `{ id, status }` |
-| `reports.generate` | mutation | yes | long-running, returns job handle |
+| `tasks.update` | mutation | yes | `{ id, status }`, not viewers |
+| `reports.generate` | mutation | yes | durable task (`task: "optional"`), owners and admins |
 | `reports.status` | query | no | internal, used by UI |
+
+Implemented in `examples/backend` (Phase 7). Visibility follows the DATA.md matrix (`src/policy.ts`); middleware enforces the same roles.
 
 ## REST (playground support)
 
@@ -334,23 +336,27 @@ Application procedures used as tools:
 | GET | `/api/tool-calls` | Paginated call log (`?tool=&status=&cursor=`) |
 | GET | `/api/stats/latency` | Aggregated latency per tool for ECharts |
 | GET | `/api/stats/usage` | Call counts over time |
-| POST | `/api/chat` | AI SDK streaming chat endpoint (`streamText` with exposed tools) |
+| POST | `/api/chat` | AI SDK streaming chat endpoint (`streamText` with exposed tools; UI message stream). Uses a scripted demo model unless a real provider is wired in |
+| GET | `/api/me` | Current user, organization and role |
+| POST | `/api/tasks` | Start a durable task `{ tool, input }` (tools with `meta.mcp.task` only); 202 with the task |
+| GET | `/api/tasks/:id` | Task status (owner only; others get 404) |
+| POST | `/api/tasks/:id/cancel` | Cancel (D5 semantics) |
 | GET | `/health` | Liveness and readiness |
 
 ## MCP over HTTP
 
 | Method | Path | Description |
 |---|---|---|
-| POST/GET/DELETE | `/mcp` | Streamable HTTP MCP endpoint. Auth: `Authorization: Bearer <session or API token>` |
+| POST | `/mcp` | Streamable HTTP MCP endpoint, both protocol eras, durable tasks. Auth: `Authorization: Bearer <session token>` (Better Auth bearer plugin; the token is the `set-auth-token` header of sign-in). GET/DELETE answer 405 (stateless) |
 
 ## Socket.IO (`/socket.io`)
 
 | Event | Direction | Payload |
 |---|---|---|
 | `job:subscribe` | client to server | `{ jobId }` |
-| `job:progress` | server to client | `{ jobId, progress, message? }` |
-| `job:done` | server to client | `{ jobId, resultUrl }` |
+| `job:progress` | server to client | `{ jobId, status, message }` (task `statusMessage`) |
+| `job:done` | server to client | `{ jobId, result }` (the stored `ToolCallResult`) |
 | `job:failed` | server to client | `{ jobId, error }` |
 | `toolcall:new` | server to client | `ToolCallRow` (live log) |
 
-Rooms: `org:{organizationId}`, `job:{jobId}`. The Redis adapter handles multi-instance fan-out.
+Rooms: `org:{organizationId}` (tool-call log). Job events go to the subscribing socket after an owner check. The Redis adapter handles multi-instance fan-out.

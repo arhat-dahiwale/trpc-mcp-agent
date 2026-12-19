@@ -518,3 +518,19 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 - Removed `jobs-stale-snapshot.test.ts`: it pinned a bug in the polling code that no longer exists.
 - Example rendering speed configurable via `REPORT_PAGE_MS` (default 30 ms): keeps tests fast; demo can slow it down.
 **Status:** completed
+---
+## Session 9: 2026-12-19 | Kiro (unattended overnight run) | Phase 7 slice 1-2: backend + Better Auth
+**Goal:** examples/backend: Express + tRPC + Drizzle/Postgres + Better Auth orgs/roles + durable tasks + REST + Socket.IO + chat endpoint, with seed data.
+**Context read:** better-auth 1.7.30 declarations (`toNodeHandler`, `fromNodeHeaders`, `getMigrations`, organization plugin `ac`/`roles`, `createAccessControl`, `defaultStatements`, `createOrganization` body `userId`, `addMember` body), drizzle-orm 0.45.4 (`drizzle({ client })`, `node-postgres/migrator`), drizzle-kit 0.31.11 (`generate`), @trpc/server 11.23.0 `adapters/express`, ai 7.0.161 (`streamText`, `convertToModelMessages`, `pipeUIMessageStreamToResponse`), @ai-sdk/provider 4.0.35 LanguageModelV4 stream parts, socket.io 4.8.4, @socket.io/redis-adapter 8.3.0.
+**Work done:** see `examples/backend/src`: env, db (schema, client, Drizzle Kit migration), auth (Better Auth + organization roles + bearer), context (session -> user/org/role, task principal and worker rebuild), router (notes, tasks, reports.generate durable), policy (DATA.md matrix), infra (Redis store, BullMQ executor, registry), tool-log (audit, stats), chat-model (scripted LanguageModelV4, no API key), app (REST, /mcp, /trpc, /api/auth, /api/chat, /health), socket, server, main, worker-main, migrate, seed. Postgres container `trpc-mcp-postgres` (postgres:17-alpine, port 5439).
+**Dependencies added/removed (examples/backend, never published):** better-auth 1.7.30 (auth: required by the brief; 1.7.31 was hours old), drizzle-orm 0.45.4 + drizzle-kit 0.31.11 (ORM and migrations), pg 8.23.1 + @types/pg (Postgres driver), express 5.3.0 + @types/express 5.0.6, socket.io 4.8.4 + socket.io-client 4.8.4 (dev, tests) + @socket.io/redis-adapter 8.3.0, ai 7.0.161 (same as the ai-sdk package), plus workspace packages and MCP server/client 2.6.0.
+**Verification:** `examples/backend` typecheck + lint clean; 11 integration tests with real Postgres + Redis: role matrix for all 4 roles, anonymous sees nothing, denied call logged as `denied`, no tool I/O stored by default, stats, MCP bearer + role-filtered list + durable `reports_generate` task, REST durable task + Socket.IO `job:done`, cross-user 404, chat stream with a tool call and a role refusal.
+**Unattended decisions:**
+- Better Auth tables via its own migrator (not hand-written Drizzle schema): avoids guessing its schema; app tables via Drizzle Kit.
+- No FKs from app tables to Better Auth tables: Better Auth owns them; documented in DATA.md.
+- `report_jobs` and chat tables dropped: the task store replaces the first; chat history stays client-side.
+- Scripted demo model instead of a real provider: the run has no API keys and must not use secrets; documented, swappable.
+- Demo users share a published demo password (seed only): needed for one-click sign-in; marked demo-only.
+- Dev defaults for DATABASE_URL and BETTER_AUTH_SECRET, refused in production: convenience without shipping a secret.
+- Removed `OPENAI_API_KEY` from .env.example (unused).
+**Status:** completed

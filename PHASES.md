@@ -114,8 +114,8 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 
 ## Phase 7: Example backend and playground
 **Goal:** Demo app.
-- [ ] Example backend (Express + tRPC + Drizzle + Postgres + Redis/BullMQ)
-- [ ] Better Auth with orgs and roles
+- [x] Example backend (Express + tRPC + Drizzle + Postgres + Redis/BullMQ) - examples/backend, 11 integration tests
+- [x] Better Auth with orgs and roles (owner/admin/member/viewer, DATA.md visibility matrix)
 - [ ] Playground Next.js app: tool browser, form-based invocation, call log
 - [ ] Chat panel using `useChat` with `toAiSdkTools`
 - [ ] Socket.IO progress streaming
