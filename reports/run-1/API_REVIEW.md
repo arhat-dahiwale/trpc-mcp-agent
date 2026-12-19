@@ -70,6 +70,8 @@ Ordered by importance. "Breaking" means a change to a published signature. Each 
 
 Tree-shaking works (`sideEffects: false`, ESM): importing only the registry drops the task code and the Zod adapter paths that are not referenced.
 
+Re-measured at the end of run 2 (after the hardening changes): core 17.26 KB / 6.31 KB min+gzip (`createToolRegistry` only 3.69 KB, `InMemoryTaskStore` only 1.44 KB), mcp 2.85 KB, ai-sdk 0.50 KB, otel and tasks-bullmq unchanged. Core stays under the 15 KB limit.
+
 ## Peer-dependency matrix (local, 2026-12-19)
 
 `node scripts/peer-matrix.mjs`: each cell pins one peer with a pnpm override, reinstalls, and runs typecheck + tests of the five published packages (Redis was up, so the Redis tests ran). Workspace files are restored afterwards.

@@ -613,3 +613,50 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 **Verification:** grep outside `reports/` and LOGS.md finds no old paths. `prettier --check .` clean. `turbo run typecheck lint test --force` for `@trpc-mcp/docs` and `@trpc-mcp/examples-backend`: 11/11 tasks; docs 10 passed; examples-backend 11 skipped (Postgres and Redis containers were stopped). The full suite was not re-run (only docs and comments changed). Commits: 6255dde (moves), 1c4800e (links, reports/README.md, AGENTS.md rule). _(Completed in Session 15 at the user's request; it originally said "see below" with nothing below.)_
 **Problems / blockers:** the brief names `SECURITY_REVIEW.md` for this run but has no security-review task; not created.
 **Status:** completed
+---
+## Session 15: 2026-12-19 | Kiro (unattended run) | run-2 hardening (tasks 1-7)
+**Goal:** Apply the API review fixes, pin the MCP SDK, add Linux and tarball smoke gates, test the HTTP examples with a 2026-07-28 client, do a security pass with negative tests, align the docs, then run every check uncached. Branch `overnight/hardening` from `overnight/durable-tasks-demo` (1c4800e). Report: `reports/run-2/OVERNIGHT.md` ("Hardening tasks"); security: `reports/run-2/SECURITY_REVIEW.md`.
+**Context read:** AGENTS.md, PHASES.md, LOGS.md (Sessions 12-14), `reports/run-1/API_REVIEW.md`, the code of each area touched (listed per task in the reports).
+**Work done (one commit per task):**
+- f401440 report gaps; aa46451 1a prebuilt `registry` in every adapter (`ToolSource`), demo traces MCP and chat calls; 5a9d641 1b `ToolCallResult` union; 196890b 1c `longRunning` removed; b02aaaf 1d `introspectRouter` private.
+- c5471bd 1e `createHttpHandler` requires `auth: "custom" | "none"` (runtime TypeError), regex warning and `suppressAuthWarning` removed, `HttpAuthMode` exported, README HTTP snippet narrows on `info.transport`.
+- 06477f3 1f `toAiSdkTools` `createCallContext({ toolName, options })`, `AiSdkToolCall` exported, warnings in TSDoc, README, API.md, docs site.
+- 20ee2d8 1g API review: findings 1-4, 6, 7 fixed with commits, 8 documented, 9 deferred, freeze list rewritten against every `src/index.ts`; durable-task exports tagged `@experimental`.
+- e93fd0e 2 MCP server/client `~2.6.0` (peer and dev); peer matrix 5/5 cells, 201 tests each.
+- bb2fd85 3 `pnpm ci:linux` (`scripts/ci-linux.mjs`); turbo `passThroughEnv` for `REDIS_URL`, `DATABASE_URL`, `TASKS_REDIS_CONTAINER`.
+- 6844857 4 `pnpm smoke:tarballs` (`scripts/smoke-tarballs.mjs`); README and docs-site install lines and durable-task snippet fixed.
+- b97e109 5 in-memory `report` task and 2026-07-28 client tests in the Hono, Express and Next examples; vitest in http-next.
+- 09ff5c6 6 security review: sanitized `createContext` and task-store errors, fail-closed principal hook, UTF-8 principal cap, `InMemoryTaskStore` sweep; 28 negative tests.
+- f8487b3 7 real chat model when a key is set, docs aligned (ARCHITECTURE, DURABLE_TASKS, observability, landing install line), CONTRIBUTING.md, SECURITY.md (contact placeholder), issue templates.
+**Dependencies added/removed:**
+- `examples/backend`: `@ai-sdk/anthropic` 4.0.95 and `@ai-sdk/openai` 4.0.107. Reason: task 7 asks for a real model when a key is present. These versions use @ai-sdk/provider 4.0.35 and provider-utils 5.0.73, the same as ai 7.0.161, so no second copy of the provider types.
+- `examples/http-hono`, `http-express`, `http-next`: dev `@modelcontextprotocol/client` ~2.6.0 (task 5 tests); `http-next`: dev `vitest` 5.1.0.
+- No dependency added to a published package; core still has zero runtime dependencies.
+**Library APIs verified (installed types and source, npm registry):**
+- ai 7.0.161 / provider-utils 5.0.73: `ToolExecutionOptions` (`toolCallId`, `messages`, `abortSignal`, `context`); `executeToolCall` passes `toolsContext[toolName]` as `options.context`; `toolsContext` is typed only for tools with a `contextSchema`.
+- @modelcontextprotocol/server 2.6.0: `validateStandardRequestHeaders` rejects a `Mcp-Method`/`Mcp-Name` that disagrees with the body (HTTP 400, `-32020`, modern requests only; `tools/call` name, `tasks/*` taskId); request bodies capped at 4 MiB (`DEFAULT_MAX_REQUEST_BODY_SIZE`, 413); `TasksExtension.create` uses the `ttlMs` we pass; errors thrown by request handlers and stores reach the client with their message.
+- @modelcontextprotocol/client 2.6.0: `TasksClientExtension.callTool` returns `{ kind: "task" | "result" }`; `get`, `update`, `cancel`, `waitFor` signatures; `InMemoryTransport`, `ProtocolError` exports.
+- @ai-sdk/anthropic 4.0.95 `createAnthropic({ apiKey })`, `AnthropicModelId` includes `claude-haiku-4-5`; @ai-sdk/openai 4.0.107 `createOpenAI({ apiKey })`, `OpenAIResponsesModelId` includes `gpt-5-mini`. expect-type 1.4.0 `toExtend`.
+- npm on 2026-12-19: MCP server and client latest 2.6.0 (no 2.6.x, no 2.7). Engines: ai 7.0.161 `>=22`, vitest 5.1.0 `^22.12 || ^24 || >=26`, MCP SDK `>=20`. Node 20 end-of-life 2026-04-30 (endoflife.date). npm provenance rejects a publish whose `repository.url` does not match (E422; npm/cli issue 8036).
+- turbo 2.11.10 strict env mode: checked by running with a bad `REDIS_URL` (tests still ran against 6399 before the fix, were skipped after it).
+**Verification (on f8487b3; `CI=true`; Redis and Postgres up):**
+- Windows, Node 24.2.0, `turbo run <task> --force`: typecheck 21/21; lint 16/16 and prettier clean; test 19/19 tasks, 282 passed, 0 failed, 0 skipped; build 8/8; check:publish 13/13 (publint and attw clean for all 5 packages).
+- `pnpm ci:linux`: node:20 (20.20.2) and node:22 (22.24.0) pass install, typecheck, lint, test, build, check:publish; 282 passed, 0 skipped on each.
+- `pnpm smoke:tarballs`: 14/14. `pnpm size`: core 6.31 KB min+gzip.
+- Not run: Playwright E2E, `docker compose` build and up, the chat with a real model (no key on this machine), an MCP Inspector session.
+**Unattended decisions:**
+- Task 1 as seven commits (one per finding, AGENTS.md "one logical change per commit") instead of one.
+- 1a: `ToolSource` makes router options and `registry` mutually exclusive at the type level, instead of an optional `registry` next to a required `router` that would be ignored silently. The demo logs calls through a `logged()` registry wrapper rather than reconstructing results in the chat's `onStepFinish`.
+- 1b: the other branch's field is typed `?: never`, so existing `result.error?.code` code still compiles.
+- 1d: no `/internal` subpath, because nothing outside core used `introspectRouter`.
+- 1e: the review's second option (explicit mode). `auth` is required, checked at runtime too, and `"none"` does not warn: the explicit choice replaces the guess.
+- 1f: the tool list still comes from the build-time context (the model needs it before any call); documented with a warning. A throwing `createCallContext` fails closed with a fixed `UNAUTHORIZED`. `toolsContext` needs a cast for these tools (documented) rather than adding a `contextSchema`, which would make `toolsContext` required for every tool.
+- 1g: finding 9 deferred (the SDK's principal hook is synchronous; async lookups belong in `createContext`); finding 8 documented, the type stays open; four low-level core exports left exported but listed as "not proposed for freeze" (removing them is breaking and was not asked).
+- 2: the new client dev dependencies of the examples use `~2.6.0` as well.
+- 3: `ci:linux` copies the working tree (tracked plus untracked, non-ignored files) through a read-only bind mount instead of `git archive HEAD`, so uncommitted changes are tested and nothing in the repo is written; fresh Redis and Postgres per run on a private network; Node versions one after the other; the pnpm store volume is kept as a cache (853 MB, documented with its removal command).
+- 4: the smoke test reads the README code blocks at run time, so README drift fails it; it installs `ioredis` besides the peers (the README imports it); `file:` overrides because `@trpc-mcp/core` 0.1.0 is not on npm; the AI SDK check is skipped below Node 22 (ai 7 engines).
+- 5: in-memory task stores in the HTTP examples (no Redis needed); Next is tested through its exported route handlers instead of `next dev` (no port, fast).
+- 6: fixes at the adapter boundary (`requestContext`, `guarded`) instead of in every store; the in-memory sweep runs on `create` at most once per second. Not fixed and reported as open: task quota and paged reconcile (API decision), timing differences, demo call log, Next.js upgrade (dependency change needing approval).
+- 7: Anthropic wins when both keys are set; default ids are small models taken from the installed type unions; the key is read once at startup and only the provider and model id are logged; README warns that demo users can spend the key. No changeset (no published package changed). Issue templates allow blank issues and link to the security policy. The landing page's install line now matches the README.
+**Problems / blockers:** none blocked. Found during the run and fixed: turbo dropped service URLs (task 3), README install and snippet gaps (task 4), four security issues (task 6), stale TTL and `failed` wording in DURABLE_TASKS.md (task 7).
+**Status:** completed. Nothing pushed, merged, tagged or published. No background processes left.
