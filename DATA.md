@@ -21,7 +21,6 @@ export interface McpMeta {
       idempotentHint?: boolean;
       openWorldHint?: boolean;
     };
-    longRunning?: boolean;       // documentation only; progress and signal are injected on every call
     timeoutMs?: number;
     task?: "optional" | "required"; // durable task mode (MCP Tasks extension); absent = off
   };
@@ -39,7 +38,6 @@ export interface ToolDefinition {
   outputSchema?: JsonSchema;
   annotations: Required<NonNullable<McpMeta["mcp"]>>["annotations"];
   tags: string[];
-  longRunning: boolean;
   timeoutMs?: number;
 }
 

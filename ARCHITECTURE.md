@@ -56,7 +56,7 @@ Verified tRPC 11.23.0 internals: `router._def.procedures` is a flat record keyed
 5. The result or error is normalized to `ToolCallResult`.
 6. The transport serializes it (MCP content or AI SDK result).
 
-Note: the `mcp` fragment is injected on every call (progress is a no-op sink when no listener), not only for `longRunning` procedures — simpler and lets any procedure opt into progress dynamically.
+Note: the `mcp` fragment is injected on every call (progress is a no-op sink when no listener) — simpler and lets any procedure opt into progress dynamically.
 
 ## 4. Security model
 
@@ -70,7 +70,7 @@ Note: the `mcp` fragment is injected on every call (progress is a no-op sink whe
 
 ## 5. Long-running tools
 
-- Every call receives the `ctx.mcp` capability (injected by the registry, merged with user context). `meta.mcp.longRunning` is documentation only: it is copied into the tool definition and has no runtime effect.
+- Every call receives the `ctx.mcp` capability (injected by the registry, merged with user context).
 - `ctx.mcp.progress(value, total?, message?)` emits MCP `notifications/progress` when the client supplied a progress token, and calls `onProgress` for the AI SDK path.
 - `ctx.mcp.signal` is an `AbortSignal` linked to MCP cancellation and `timeoutMs`.
 - In the example backend, the procedure enqueues a BullMQ job, then polls Redis `progress:{jobId}` and forwards updates until completion.

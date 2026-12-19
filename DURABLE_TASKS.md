@@ -40,7 +40,7 @@ Use the official MCP Tasks extension, `io.modelcontextprotocol/tasks` (spec 2026
 
 Core keeps zero runtime dependencies. Task IDs use `globalThis.crypto.randomUUID()` or 128 random bits.
 
-Opt-in per procedure with `meta.mcp.task: "optional" | "required"` (absent means off). `longRunning` keeps its current meaning (documentation only).
+Opt-in per procedure with `meta.mcp.task: "optional" | "required"` (absent means off). `longRunning` was removed in run 2 (API review finding 3).
 
 - `"optional"`: a client that declared the extension gets a task. Other clients keep today's behaviour: the call waits and reports progress.
 - `"required"`: a client that did not declare the extension gets `-32021` instead of a held-open request.

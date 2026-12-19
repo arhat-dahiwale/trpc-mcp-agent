@@ -30,8 +30,6 @@ export interface McpMeta {
     tags?: string[];
     /** MCP annotations (hints for clients, derived from procedure type by default). */
     annotations?: ToolAnnotations;
-    /** Marks the tool as long-running. Documentation only: progress and signal are injected on every call. */
-    longRunning?: boolean;
     /** Hard timeout for calls to this tool, in milliseconds. */
     timeoutMs?: number;
     /**
@@ -84,7 +82,6 @@ export interface ToolDefinition {
   outputSchema?: JsonSchema;
   annotations: ToolAnnotations;
   tags: string[];
-  longRunning: boolean;
   timeoutMs?: number;
   /** Durable task mode; absent when the tool never runs as a task. */
   task?: ToolTaskMode;

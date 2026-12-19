@@ -72,10 +72,10 @@ describe("definitions()", () => {
     expect(search?.outputSchema).toBeUndefined();
   });
 
-  it("exposes longRunning and timeoutMs from meta", () => {
+  it("exposes timeoutMs from meta and no longer carries longRunning", () => {
     const slow = registry.definitions().find((d) => d.name === "jobs_slow");
-    expect(slow?.longRunning).toBe(true);
     expect(slow?.timeoutMs).toBe(5000);
+    expect(slow).not.toHaveProperty("longRunning");
   });
 });
 

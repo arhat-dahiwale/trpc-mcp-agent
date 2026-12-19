@@ -139,7 +139,6 @@ export function createToolRegistry<TRouter extends AnyRouter, Ctx>(
       ...(outputSchema !== undefined ? { outputSchema } : {}),
       annotations,
       tags: [...(mcpMeta.tags ?? [])],
-      longRunning: mcpMeta.longRunning === true,
       ...(mcpMeta.timeoutMs !== undefined ? { timeoutMs: mcpMeta.timeoutMs } : {}),
       ...(mcpMeta.task !== undefined ? { task: mcpMeta.task } : {}),
     };

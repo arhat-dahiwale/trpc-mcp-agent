@@ -304,7 +304,7 @@ interface McpToolContext {
 
 - Procedures read it via their context type (`ctx.mcp?.progress(...)`); declare
   `mcp?: McpToolContext` in your tRPC context type.
-- `meta.mcp.longRunning` documents intent and `meta.mcp.timeoutMs` bounds the call.
+- `meta.mcp.timeoutMs` bounds the call. (`meta.mcp.longRunning` was removed: nothing read it. Use `meta.mcp.task` for work that should outlive the request.)
 - MCP: progress flows as `notifications/progress` when the client sent a
   `progressToken`; client cancellation aborts the handler's `ctx.mcpReq.signal`,
   which the registry links to `ctx.mcp.signal`; the call then returns `CANCELLED`.
