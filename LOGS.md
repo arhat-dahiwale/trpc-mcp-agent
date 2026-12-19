@@ -601,3 +601,15 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 **Verification (turbo --force, CI=true, Node 24.2.0, Redis + Postgres up):** typecheck 21/21; lint 16/16 + prettier clean; test 18/18 tasks, 221 tests passed, 0 failed, 0 skipped; build 8/8; check:publish 13/13 (publint + attw clean for all 5 packages). Playwright 5/5 against the compose stack earlier in the run.
 **Cleanup:** compose stack down (volumes kept); local `trpc-mcp-redis` and `trpc-mcp-postgres` containers stopped (not removed); no background processes left; temp logs deleted. Nothing pushed, merged, tagged or published.
 **Status:** completed. Stopped.
+---
+## Session 14: 2026-12-19 | Kiro | run-2: reports folder
+**Goal:** Move run reports into `reports/`, fix references, record the convention.
+**Work done:**
+- `git mv` (own commit 6255dde): `OVERNIGHT.md` -> `reports/run-1/OVERNIGHT.md`, `API_REVIEW.md` -> `reports/run-1/API_REVIEW.md`, `T0_REPORT.md` -> `reports/run-0/T0_REPORT.md`.
+- References updated: `.github/workflows/release.yml`, DURABLE_TASKS.md, PHASES.md, `examples/backend/src/infra.ts`, and the links inside `reports/run-1/OVERNIGHT.md`. README, AGENTS.md, apps/docs, docs/ANNOUNCE.md, scripts and tests had no references to the old paths.
+- Added `reports/README.md` (one line per run), `reports/run-2/OVERNIGHT.md`, and an AGENTS.md rule (section 1, step 5).
+**Correction to earlier entries:** Sessions 4-13 mention `T0_REPORT.md`, `OVERNIGHT.md` and `API_REVIEW.md` at the repo root; they now live at the paths above. Past entries are not edited (append-only).
+**Dependencies added/removed:** none.
+**Verification:** grep outside `reports/` and LOGS.md finds no old paths; prettier, lint, typecheck and tests for docs and examples-backend (see below).
+**Problems / blockers:** the brief names `SECURITY_REVIEW.md` for this run but has no security-review task; not created.
+**Status:** completed

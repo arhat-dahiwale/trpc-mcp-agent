@@ -12,6 +12,7 @@ Instructions for AI coding agents (Claude Code, Cursor, Codex, etc.) working in 
    - Tick completed boxes in `PHASES.md`.
    - Update `API.md`, `DATA.md`, or `ARCHITECTURE.md` if behavior changed.
    - Append an entry to `LOGS.md` (required, even if the session failed).
+   - Future runs write their reports (OVERNIGHT.md, reviews, audits) to `reports/run-N/`, never the repo root, and add themselves to `reports/README.md`.
 
 ## 2. Project facts
 

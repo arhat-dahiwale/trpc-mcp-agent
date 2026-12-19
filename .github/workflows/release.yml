@@ -7,7 +7,7 @@
 # Written during the unattended run; NOT executed yet. Before enabling:
 #   1. Create the @trpc-mcp npm scope and an automation token (NPM_TOKEN secret),
 #      or configure npm trusted publishing for this repository.
-#   2. Review API_REVIEW.md and freeze the API.
+#   2. Review reports/run-1/API_REVIEW.md and freeze the API.
 name: Release
 
 on:

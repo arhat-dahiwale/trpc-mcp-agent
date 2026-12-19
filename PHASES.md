@@ -79,7 +79,7 @@ Each phase has a goal, tasks, and exit criteria. Do not start a phase until the 
 See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo shows durable tasks. Protocol: MCP Tasks extension `io.modelcontextprotocol/tasks` (spec 2026-07-28).
 
 ### T0: Audit and design
-- [x] Run all checks, audit Phases 0-6 against code, read the spec, check SDK support (`T0_REPORT.md`)
+- [x] Run all checks, audit Phases 0-6 against code, read the spec, check SDK support ([`reports/run-0/T0_REPORT.md`](./reports/run-0/T0_REPORT.md))
 - [x] Design approved (decisions D1-D8, 2026-12-17)
 
 **Exit:** spec read, SDK support confirmed, docs checked against code, design approved. ✓
@@ -132,7 +132,7 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 - [x] README diagrams (SVG + Mermaid). GIF: placeholder only, needs a human recording
 
 ## Phase 9: Release
-- [ ] API review and freeze (review written: API_REVIEW.md with a proposed freeze list; the freeze itself needs human approval)
+- [ ] API review and freeze (review written: [`reports/run-1/API_REVIEW.md`](./reports/run-1/API_REVIEW.md) with a proposed freeze list; the freeze itself needs human approval)
 - [x] Bundle size and treeshaking check (core 6.23 KB min+gzip vs 15 KB limit; `pnpm size`)
 - [x] Peer dependency range verification matrix (`pnpm peer-matrix`: zod 3/4, tRPC 11.37, ai 7.1, bullmq 6.7; all pass)
 - [x] Changesets release PR flow (.github/workflows/release.yml, written, not run)

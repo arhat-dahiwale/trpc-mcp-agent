@@ -30,5 +30,5 @@ export const registryOptions = {
 
 // Traced (no-op without a tracer provider). Used by the playground REST
 // routes and the task worker. The MCP handler and the chat build their own
-// registries internally, so their calls are not traced (see API_REVIEW.md).
+// registries internally, so their calls are not traced (see reports/run-1/API_REVIEW.md).
 export const registry = withTracing(createToolRegistry<AppRouter, AppContext>(registryOptions));

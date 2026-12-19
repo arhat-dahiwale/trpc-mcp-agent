@@ -2,7 +2,7 @@
 
 The next direction for this project. It builds on README.md, ARCHITECTURE.md, API.md, DATA.md and PHASES.md. Where it conflicts with them, raise it first; update those files in the same change as the code.
 
-Status: T0 approved on 2026-12-17 (see `T0_REPORT.md`). This file was corrected after the audit.
+Status: T0 approved on 2026-12-17 (see [`reports/run-0/T0_REPORT.md`](./reports/run-0/T0_REPORT.md)). This file was corrected after the audit.
 
 ## 1. Goal
 
