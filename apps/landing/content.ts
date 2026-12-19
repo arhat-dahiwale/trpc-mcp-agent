@@ -107,6 +107,10 @@ export const PACKAGES: readonly Pkg[] = [
     name: "@trpc-mcp/otel",
     purpose: "OpenTelemetry spans for tool calls (API only)",
   },
+  {
+    name: "@trpc-mcp/tasks-bullmq",
+    purpose: "Restart-safe durable tasks: Redis task store + BullMQ executor",
+  },
 ] as const;
 
 export const PIPELINE: readonly { title: string; sub: string }[] = [

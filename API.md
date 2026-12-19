@@ -21,7 +21,9 @@ interface ToolRegistry<TRouter, Ctx> {
   definitions(): ToolDefinition[];
   /** Definitions visible to this caller after policy */
   list(ctx: Ctx): Promise<ToolDefinition[]>;
-  /** Invoke by tool name. Denied and unknown tools return the same error. */
+  /** Policy-aware lookup: the definition, or undefined for unknown and denied tools alike. */
+  resolve(name: string, ctx: Ctx): Promise<ToolDefinition | undefined>;
+  /** Invoke by tool name. Denied and unknown tools return the same error. Never throws. */
   call(name: string, input: unknown, ctx: Ctx, opts?: CallOptions): Promise<ToolCallResult>;
   /** The router the registry was built from. */
   readonly router: TRouter;
@@ -65,7 +67,22 @@ interface RegistryOptions<TRouter, Ctx> {
 - Name collisions, invalid names, and unconvertible schemas throw `ToolRegistryError` at creation time.
 
 ### `zodToJsonSchema(schema, options?)`
-Adapter handling Zod v3 and v4. Auto-detects the major (`_zod` marker for v4; v3 schemas are routed to the optional peer `zod-to-json-schema`). Options: `{ zodMajor?: 3 | 4, io?: "input" | "output" }`. Both majors emit JSON Schema draft 2020-12.
+Adapter handling Zod v3 and v4. Auto-detects the major (`_zod` marker for v4; v3 schemas are routed to the optional peer `zod-to-json-schema`). Options (`SchemaConversionOptions`): `{ zodMajor?: 3 | 4, io?: "input" | "output" }`. Both majors emit JSON Schema draft 2020-12.
+
+### Types
+```ts
+type ToolCallResult = ToolCallSuccess | ToolCallFailure;
+interface ToolCallSuccess { ok: true; data: unknown; error?: never; durationMs: number }
+interface ToolCallFailure { ok: false; error: ToolCallError; data?: never; durationMs: number }
+interface ToolCallError { code: ToolErrorCode; message: string } // sanitized
+type ToolPolicy<Ctx> = (ctx: Ctx, tool: ToolInfo) => boolean | Promise<boolean>;
+type ToolInfo = Pick<ToolDefinition, "name" | "path" | "type" | "tags">;
+type ProcedureType = "query" | "mutation";
+type ToolTaskMode = "optional" | "required"; // @experimental
+interface ToolAnnotations { readOnlyHint?; destructiveHint?; idempotentHint?; openWorldHint? }
+interface McpProgressEvent { progress: number; total?: number; message?: string }
+```
+`ToolDefinition`, `McpMeta`, `TransportInfo` and `ToolErrorCode` are listed with their fields in DATA.md section 1, and `McpToolContext` under "Long-running tools contract" below. `JsonSchema` is an object schema: `{ type: "object"; properties?; required?; [key: string]: unknown }`.
 
 ### Type inference helpers (Phase 6)
 ```ts
@@ -119,12 +136,14 @@ function createHttpHandler<TRouter extends AnyRouter, Ctx>(
 ): (req: Request) => Promise<Response>;
 
 // Tools come from a router (the adapter builds the registry) or a prebuilt registry.
-type McpServerOptions<TRouter, Ctx> = ToolSource<TRouter, Ctx> & {
-  name: string;
+type McpServerOptions<TRouter, Ctx> = ToolSource<TRouter, Ctx> & McpServerIdentity<Ctx>;
+
+interface McpServerIdentity<Ctx> {
+  name: string;           // reported to clients
   version: string;
   instructions?: string;
-  tasks?: McpTasksOptions<Ctx>;
-};
+  tasks?: McpTasksOptions<Ctx>; // @experimental, see "Durable tasks" below
+}
 
 // "custom": createContext authenticates each request. "none": deliberately open.
 type HttpAuthMode = "custom" | "none";
@@ -203,12 +222,14 @@ interface AiSdkToolCall {
 ```ts
 function withTracing<TRegistry extends ToolRegistry>(
   registry: TRegistry,
-  opts?: {
-    tracerName?: string;   // default "@trpc-mcp/otel"
-    recordIo?: boolean;    // default false
-    ioAttributeLimit?: number; // default 4096
-  }
+  opts?: TracingOptions
 ): TRegistry;
+
+interface TracingOptions {
+  tracerName?: string;       // default "@trpc-mcp/otel"
+  recordIo?: boolean;        // default false
+  ioAttributeLimit?: number; // default 4096
+}
 ```
 
 **Span:** `trpc-mcp.tool.call` (one per `registry.call`)
@@ -259,18 +280,29 @@ interface TaskStore {
 }
 interface TaskExecutor { submit(taskId: string): Promise<void>; start(run: TaskRunner): Promise<void>; stop(opts?: { drain?: boolean }): Promise<void> }
 
-class InMemoryTaskStore implements TaskStore    // options: { now?, createTaskId?, retentionMs?, maxActiveTasksPerPrincipal? }; not restart-safe
-class InProcessTaskExecutor implements TaskExecutor // options: { concurrency? }; not restart-safe
-function createTaskRunner<Ctx>(o: { store; registry; createTaskContext: (p: TaskPrincipal, info: { taskId; tool }) => Ctx | Promise<Ctx>; workerId?; leaseMs?; heartbeatMs? }): TaskRunner;
-function startTaskReconciler(o: { store; executor; unclaimedAfterMs?; intervalMs? }): { runOnce(); stop() };
-function normalizePrincipal(value: unknown): TaskPrincipal; // plain JSON only, <= MAX_PRINCIPAL_SIZE (4096 UTF-8 bytes)
+class InMemoryTaskStore implements TaskStore    // options (InMemoryTaskStoreOptions): { now?, createTaskId?, retentionMs?, maxActiveTasksPerPrincipal? }; not restart-safe; .size for tests
+class InProcessTaskExecutor implements TaskExecutor // options (InProcessTaskExecutorOptions): { concurrency? } (default 4); not restart-safe
+function createTaskRunner<Ctx>(o: TaskRunnerOptions<Ctx>): TaskRunner;
+// TaskRunnerOptions: { store; registry: Pick<ToolRegistry, "call">; createTaskContext: CreateTaskContext<Ctx>; workerId?; leaseMs? (30 s); heartbeatMs? (leaseMs / 3) }
+type CreateTaskContext<Ctx> = (principal: TaskPrincipal, info: { taskId: string; tool: string }) => Ctx | Promise<Ctx>;
+function startTaskReconciler(o: ReconcilerOptions): TaskReconciler;
+// ReconcilerOptions: { store; executor: Pick<TaskExecutor, "submit">; unclaimedAfterMs? (30 s); intervalMs? (10 s) }
+// TaskReconciler: { runOnce(): Promise<{ resubmitted; interrupted; expired }>; stop(): void }
+function normalizePrincipal(value: unknown): TaskPrincipal; // plain JSON only, <= MAX_PRINCIPAL_SIZE (4096 UTF-8 bytes); else TaskPrincipalError
 function principalKey(p: TaskPrincipal): string;          // ownership key: tenantId + id
+const MAX_PRINCIPAL_SIZE = 4096;
+class TaskPrincipalError extends Error {}
+
+const DEFAULT_RETENTION_MS = 3_600_000;                   // stores keep finished results this long
+const INTERRUPTED_FAILURE = { code: -32603, message: "Task interrupted" };
+function assertValidTtl(ttlMs: number): void;             // RangeError unless finite and positive
 
 const DEFAULT_MAX_ACTIVE_TASKS_PER_PRINCIPAL = 10;
 class TaskQuotaExceededError extends Error { readonly name: "TaskQuotaExceededError"; readonly limit: number }
 function taskQuotaMessage(limit: number): string;         // the caller-facing message
 function assertValidTaskQuota(limit: number): void;       // RangeError unless a positive integer or Infinity
 ```
+- Other exported task types: `TaskStatus` (`working` | `completed` | `failed` | `cancelled`), `TaskView`, `TaskOutcome`, `CreateTaskParams`, `ClaimedTask`, `WorkerLease`, `HeartbeatResult`, `ReconcileResult`, `TaskClaimValue`, `TaskRunner`. Field-level notes are in DATA.md.
 - `registry.resolve(name, ctx)`: policy-aware lookup; unknown and denied both give `undefined`.
 - `CallOptions.awaitProcedure`: wait for the procedure to really end after an abort and report the real outcome (used by the runner, D5). `CallOptions.transport` accepts `"task"`.
 - `ToolDefinition.task` carries the mode.
@@ -284,16 +316,16 @@ function assertValidTaskQuota(limit: number): void;       // RangeError unless a
 
 ### `@trpc-mcp/mcp`
 ```ts
-interface McpServerOptions<TRouter, Ctx> {
-  // ...
-  tasks?: {
-    store: TaskStore;
-    executor: Pick<TaskExecutor, "submit">;
-    principal: (ctx: Ctx) => TaskPrincipal | undefined;
-    ttlMs?: number;          // default 1 hour (DEFAULT_TASK_TTL_MS)
-    pollIntervalMs?: number; // default 1000 (DEFAULT_TASK_POLL_INTERVAL_MS)
-  };
+// McpServerIdentity.tasks
+interface McpTasksOptions<Ctx> {
+  store: TaskStore;
+  executor: Pick<TaskExecutor, "submit">;
+  principal: (ctx: Ctx) => TaskPrincipal | undefined; // undefined = anonymous: never gets a task
+  ttlMs?: number;          // default 1 hour (DEFAULT_TASK_TTL_MS)
+  pollIntervalMs?: number; // default 1000 (DEFAULT_TASK_POLL_INTERVAL_MS)
 }
+const DEFAULT_TASK_TTL_MS = 3_600_000;
+const DEFAULT_TASK_POLL_INTERVAL_MS = 1000;
 ```
 - With `tasks`, `createHttpHandler` and `serveStdio` build the context before the server (the principal must be known synchronously for `tasks/*`). The server is an SDK `McpServer` carrying `TasksExtension`; our low-level `tools/*` handlers are unchanged.
 - `tasks/get`, `tasks/update` (acknowledge only), `tasks/cancel`: 2026-07-28 only (`-32601` on 2025-era); `-32021` without the extension; `-32602` for unknown, expired and foreign tasks (identical answers).
@@ -303,23 +335,31 @@ interface McpServerOptions<TRouter, Ctx> {
 
 ```ts
 class RedisTaskStore implements TaskStore {
-  constructor(o: {
-    redis: RedisLike;
-    prefix?: string;
-    retentionMs?: number;
-    createTaskId?: () => string;
-    maxActiveTasksPerPrincipal?: number; // default 10; Infinity turns the quota off
-    reconcileBatchSize?: number;         // ZSCAN COUNT per reconcile script, default 100
-  });
+  constructor(o: RedisTaskStoreOptions);
+}
+interface RedisTaskStoreOptions {
+  redis: RedisLike;
+  prefix?: string;                     // default "trpc-mcp:tasks:"
+  retentionMs?: number;                // default 1 hour
+  createTaskId?: () => string;         // default crypto.randomUUID(); ids must match [A-Za-z0-9_-]{1,128}
+  maxActiveTasksPerPrincipal?: number; // default 10; Infinity turns the quota off
+  reconcileBatchSize?: number;         // ZSCAN COUNT per reconcile script, default 100
 }
 interface RedisLike { eval(script, numKeys, ...args): Promise<unknown>; hgetall(key): Promise<Record<string, string>> }
 class BullMqTaskExecutor implements TaskExecutor {
-  constructor(o: { connection: ConnectionOptions; queueName?: string; prefix?: string; concurrency?: number; onError?: (e: Error) => void });
+  constructor(o: BullMqTaskExecutorOptions);
+}
+interface BullMqTaskExecutorOptions {
+  connection: ConnectionOptions; // BullMQ's; an ioredis client needs maxRetriesPerRequest: null
+  queueName?: string;            // default "trpc-mcp-tasks"
+  prefix?: string;               // BullMQ key prefix
+  concurrency?: number;          // default 4
+  onError?: (e: Error) => void;
 }
 ```
 - Store: one Redis hash per task (`{prefix}task:{id}`), a sorted set of working ids (`{prefix}working`), and one sorted set per principal of its working tasks scored by deadline (`{prefix}owner:{sha1(ownerKey)}`, for the quota; it expires with its longest task). Each state change is a Lua script using the Redis clock, so create (quota check included), claim, heartbeat, settle and cancel are atomic across processes. Native key expiry implements the TTL. Single instance only (scripts touch keys they do not declare).
 - `reconcile` runs one short script per ZSCAN batch of about `reconcileBatchSize` working ids (a set of 128 or fewer comes back in one batch), so Redis serves other clients between batches; measured on Redis 8.10 with 20,000 working tasks, the longest script took 12 ms (one script over the whole set: 135 ms). No code path uses `KEYS`.
-- Executor: job data `{ taskId }` only, `jobId = taskId` (a re-submit of a waiting task is a no-op), `attempts: 1`, `maxStalledCount: 0`, `removeOnComplete: true`.
+- Executor: job data `{ taskId }` only (`TaskJobData`), `jobId = taskId` (a re-submit of a waiting task is a no-op), `attempts: 1`, `maxStalledCount: 0`, `removeOnComplete: true`, `removeOnFail: { count: 1000 }`. Defaults: `queueName` `trpc-mcp-tasks`, `concurrency` 4, BullMQ's own key prefix. `stop({ drain: true })` waits for running jobs.
 - Verified against bullmq 6.5.4, ioredis 6.0.0, Redis 8.10.2. Restart behaviour is covered by `packages/tasks-bullmq/test/restart.test.ts` (real processes, SIGKILL, optional Redis container restart).
 
 ## Error codes (sanitized)
@@ -371,13 +411,13 @@ Application procedures used as tools:
 
 | Procedure | Type | Exposed | Notes |
 |---|---|---|---|
-| `notes.search` | query | yes | `{ query: string, limit?: number }` |
-| `notes.create` | mutation | yes | `{ title, body, tags? }`, not viewers |
-| `notes.delete` | mutation | yes | destructive hint, admin and owner only |
-| `tasks.list` | query | yes | `{ status? }` |
+| `notes.search` | query | yes | `{ query: string, limit?: number }` (1-50, default 10) |
+| `notes.create` | mutation | yes | `{ title, body?, tags? }`, not viewers |
+| `notes.delete` | mutation | yes | `{ id }` (uuid); destructive hint, admin and owner only |
+| `tasks.list` | query | yes | `{ status? }` (`todo`, `doing`, `done`) |
 | `tasks.update` | mutation | yes | `{ id, status }`, not viewers |
-| `reports.generate` | mutation | yes | durable task (`task: "optional"`), owners and admins |
-| `reports.status` | query | no | internal, used by UI |
+| `reports.generate` | mutation | yes | durable task (`task: "optional"`), owners and admins; `{ from, to, format?, pages? }` (dates; `csv` or `pdf`; 1-20 pages, default 5) |
+| `reports.status` | query | no | `meta.mcp.expose: false`: never a tool |
 
 Implemented in `examples/backend` (Phase 7). Visibility follows the DATA.md matrix (`src/policy.ts`); middleware enforces the same roles.
 

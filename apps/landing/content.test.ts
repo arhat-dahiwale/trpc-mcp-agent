@@ -26,15 +26,18 @@ describe("landing content", () => {
     }
   });
 
-  it("lists exactly the four published packages, matching the README", () => {
+  it("lists exactly the five published packages, matching the README", () => {
     expect(PACKAGES.map((p) => p.name)).toEqual([
       "@trpc-mcp/core",
       "@trpc-mcp/mcp",
       "@trpc-mcp/ai-sdk",
       "@trpc-mcp/otel",
+      "@trpc-mcp/tasks-bullmq",
     ]);
+    // Same name and purpose as the README's packages table (inline-code ticks aside).
+    const plain = readme.replaceAll("`", "");
     for (const pkg of PACKAGES) {
-      expect(readme).toContain(pkg.name);
+      expect(plain).toContain(`| ${pkg.name} | ${pkg.purpose} |`);
     }
   });
 

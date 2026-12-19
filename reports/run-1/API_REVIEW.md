@@ -72,6 +72,8 @@ Tree-shaking works (`sideEffects: false`, ESM): importing only the registry drop
 
 Re-measured at the end of run 2 (after the hardening changes): core 17.26 KB / 6.31 KB min+gzip (`createToolRegistry` only 3.69 KB, `InMemoryTaskStore` only 1.44 KB), mcp 2.85 KB, ai-sdk 0.50 KB, otel and tasks-bullmq unchanged. Core stays under the 15 KB limit.
 
+Re-measured in run 3 (task quota, batched reconcile): core 18.10 KB / 6.60 KB min+gzip (`createToolRegistry` only 3.71 KB, `InMemoryTaskStore` only 1.71 KB), mcp 3.00 KB, tasks-bullmq 3.09 KB, ai-sdk and otel unchanged.
+
 ## Peer-dependency matrix (local, 2026-12-19)
 
 `node scripts/peer-matrix.mjs`: each cell pins one peer with a pnpm override, reinstalls, and runs typecheck + tests of the five published packages (Redis was up, so the Redis tests ran). Workspace files are restored afterwards.

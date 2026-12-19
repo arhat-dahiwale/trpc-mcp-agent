@@ -45,7 +45,8 @@ createHttpHandler({
 });
 startTaskReconciler({ store, executor });
 
-// Worker process
+// Worker process: give its registry the same options as the server's (policy included),
+// so policy runs again at execution time, not only middleware.
 await executor.start(createTaskRunner({
   store,
   registry: createToolRegistry({ router, createContext }),
