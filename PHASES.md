@@ -155,6 +155,13 @@ Report: [`reports/run-2/OVERNIGHT.md`](./reports/run-2/OVERNIGHT.md), security: 
 - [x] 6. Security review with negative tests (28 new tests; S1-S4 fixed, S6, S12, S13, S15 open: see the review)
 - [x] 7. Docs match the code; optional real chat model; CONTRIBUTING, SECURITY, issue templates (no API key on this machine: only the scripted model ran)
 
+## Final run (run 3, before release)
+Report: [`reports/run-3/OVERNIGHT.md`](./reports/run-3/OVERNIGHT.md).
+- [x] 1. `docker compose up --build` and the Playwright E2E suite: no regression from run 2 (5/5; MCP endpoint checked with the SDK client); a first-load flake fixed with a warm-up step
+- [ ] 2. Per-principal task quota in both stores; Redis reconcile in bounded ZSCAN batches; README "Known limitations"
+- [ ] 3. Node 22+ (engines, CI, `ci:linux`, docs, landing page, peer-matrix text)
+- [ ] 4. PHASES.md, API.md and the docs site match the code
+
 ## Backlog
 - tRPC subscriptions
 - MCP resources and prompts helpers
