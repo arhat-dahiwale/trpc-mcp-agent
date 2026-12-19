@@ -550,3 +550,31 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 - Next `output: "standalone"` only when NEXT_STANDALONE=1 (Docker), so `next start` works locally.
 - In-process worker by default in the backend dev script, separate worker container in compose (WORKER=separate).
 **Status:** completed (Docker Compose is the next slice)
+---
+## Session 11: 2026-12-19 | Kiro (unattended overnight run) | Phase 7 slice 7 (Docker Compose) and Phase 8
+**Goal:** `docker compose up` gives a working demo with role-based visibility; docs site; OTel + Prometheus + Grafana; diagrams.
+**Context read:** spanmetrics connector README (opentelemetry-collector-contrib main), @opentelemetry/sdk-trace 3.2.0 declarations (`TracerProvider({ resource, spanProcessors })`, `BatchSpanProcessor({ exporter, scheduledDelayMillis })`), exporter-trace-otlp-http 0.303.0 (`OTLPTraceExporter`), resources 3.2.0 (`resourceFromAttributes`), context-async-hooks 3.2.0, @better-auth/core 1.7.30 `init-options.d.mts` (`rateLimit.customRules`, `advanced.ipAddress.ipAddressHeaders`), marked 18.4.2 (`marked(src, { async: false })`), Docker Hub tags (collector-contrib 0.167.0, prometheus v3.17.0, grafana 13.3.3).
+**Work done:**
+- `docker/demo.Dockerfile` (one workspace install; `backend` and `playground` targets), `.dockerignore`, `docker-compose.yml` (postgres, redis with AOF, migrate+seed job, backend with WORKER=separate, worker, playground on :3000; profile `observability`: otel-collector, prometheus on :9091, grafana on :3300).
+- Backend: Better Auth sign-in rate limit raised to 30/min for one-click role switching; client IP from `x-forwarded-for` (only reachable through the proxy in compose); `src/telemetry.ts` (OTLP/HTTP export when OTEL_EXPORTER_OTLP_ENDPOINT is set); playground/worker registry wrapped with `withTracing`.
+- `apps/docs`: static Next export rendering `content/*.md` plus the repository's API.md (Part 1) and ARCHITECTURE.md with `marked`; 2 hand-written SVG diagrams; 10 tests (every page renders, API page is Part 1 only, internal links and images resolve).
+- `docker/observability/`: collector config (spanmetrics namespace `trpcmcp`, tool/result/transport dimensions), Prometheus scrape, Grafana datasource + dashboard provisioning, "trpc-mcp tool calls" dashboard (5 panels).
+- README demo section, GIF placeholder, architecture image; Mermaid sequence diagram in ARCHITECTURE.md.
+**Dependencies added/removed:** examples/backend: @opentelemetry/api 1.10.0, sdk-trace 3.2.0, context-async-hooks 3.2.0, resources 3.2.0, exporter-trace-otlp-http 0.303.0 (OTel export for the observability demo; the 3.x line is the consistent set for api 1.10), @trpc-mcp/otel (workspace). apps/docs: marked 18.4.2 (Markdown rendering; zero dependencies), next/react (same versions as the other apps).
+**Verification:**
+- `docker compose up -d`: all services healthy; migrate+seed ran; Playwright 5/5 against :3000 (exit criterion). Again with `--profile observability`: 5/5.
+- Prometheus (:9091) has `trpcmcp_calls_total` and `trpcmcp_duration_milliseconds_*` with `trpc_mcp_tool_name`/`trpc_mcp_result`/`trpc_mcp_transport` labels; all 5 dashboard queries return data; Grafana datasource health OK; dashboard provisioned (5 panels).
+- docs: typecheck, lint, 10 tests, `next build` (8 pages). backend 11/11, playground 2/2.
+**Problems found and fixed:**
+- Three compose services building the same image tag raced ("already exists"): only `migrate` builds it now; backend/worker use `pull_policy: never`.
+- Better Auth rate-limits sign-in in production (4th quick sign-in failed in the compose E2E run). Raised the sign-in rule only.
+- The Dockerfile did not build `@trpc-mcp/otel`: now `turbo run build --filter="@trpc-mcp/examples-backend^..."`.
+- Host ports 3001 and 9090 are taken by other projects' containers on this machine: the backend is not published (the playground proxies /api, /mcp, /socket.io), Prometheus maps to 9091.
+- I wrote two compose port lines through a PowerShell double-quoted string, which ate `${...}`; Prometheus got a random port. Fixed by direct edits.
+- Better Auth emits its own spans: dashboard queries filter `span_name="trpc-mcp.tool.call"`.
+**Unattended decisions:**
+- One image with two targets instead of per-app images: simplest reliable monorepo build.
+- Default `BETTER_AUTH_SECRET` in compose is a labelled demo value: `docker compose up` must work without setup; README and compose comments say to set it.
+- MCP and chat calls are not traced: the adapters cannot take a prebuilt registry (API_REVIEW.md finding 1). Not changed tonight (public API change).
+- Docs as Markdown rendered by Next + marked instead of a docs framework: one small dependency, reuses the repo's stack.
+**Status:** completed

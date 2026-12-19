@@ -140,6 +140,19 @@ await executor.start(createTaskRunner({ store, registry: createToolRegistry({ ro
 - `InMemoryTaskStore` and `InProcessTaskExecutor` from core work for tests and local use (not restart-safe).
 - See [`examples/bullmq-jobs`](./examples/bullmq-jobs) and DURABLE_TASKS.md.
 
+## Demo
+
+```bash
+docker compose up --build                          # http://localhost:3000
+docker compose --profile observability up --build  # + Grafana on http://localhost:3300
+```
+
+Sign in as one of four demo roles (owner, admin, member, viewer) and watch the visible tools change. Run `reports_generate` as a durable task, chat with the tools, and connect any MCP client to `http://localhost:3000/mcp` with the session token from the MCP tab. Demo data only: the seeded users share a published password.
+
+<!-- README GIF placeholder: record the playground (sign in as viewer, then admin; run a durable task; chat). Not recordable in an unattended run. -->
+
+![Architecture](./apps/docs/public/diagrams/architecture.svg)
+
 ## Packages
 
 | Package | Purpose |
@@ -161,7 +174,7 @@ await executor.start(createTaskRunner({ store, registry: createToolRegistry({ ro
 
 ```
 packages/   published libraries (core, mcp, ai-sdk, otel, tasks-bullmq) and test-utils
-apps/       landing page, playground (Next.js demo UI)
+apps/       landing page, playground (Next.js demo UI), docs site
 examples/   runnable examples: quickstart, stdio-demo, http-hono, http-express,
             http-next, bullmq-jobs, backend (Express + Drizzle + Better Auth demo)
 ```

@@ -1,0 +1,66 @@
+# Recipes
+
+## Authenticate MCP over HTTP with Better Auth
+
+Enable the `bearer()` plugin, then build the context from the request headers. MCP clients send `Authorization: Bearer <session token>` (the `set-auth-token` header of sign-in).
+
+```ts
+const handler = createHttpHandler({
+  router, name: "app", version: "1.0.0",
+  createContext: async (info) => {
+    const session = info.transport === "http" ? await auth.api.getSession({ headers: info.request.headers }) : null;
+    return { user: session?.user ?? null };
+  },
+});
+```
+
+Full example: `examples/backend/src/context.ts`.
+
+## Show tools by role
+
+```ts
+const VISIBILITY = { notes_search: ["owner", "admin", "member", "viewer"], notes_delete: ["owner", "admin"] };
+createToolRegistry({ router, createContext, policy: (ctx, tool) => VISIBILITY[tool.name]?.includes(ctx.role) ?? false });
+```
+
+Keep the same checks in middleware: policy only hides.
+
+## Hono, Next.js, Express
+
+```ts
+// Hono
+app.all("/mcp", (c) => handler(c.req.raw));
+
+// Next.js route handler (app/mcp/route.ts)
+export const POST = handler;
+export const GET = handler;
+export const DELETE = handler;
+```
+
+Express needs a small Node-to-fetch adapter; see `examples/http-express/server.ts`.
+
+## AI SDK chat with the same tools
+
+```ts
+import { toAiSdkTools } from "@trpc-mcp/ai-sdk";
+import { convertToModelMessages, streamText } from "ai";
+
+const tools = await toAiSdkTools({ router, createContext, context: ctx }); // per request
+const result = streamText({ model, tools, messages: await convertToModelMessages(messages) });
+result.pipeUIMessageStreamToResponse(res);
+```
+
+Tools with `task: "required"` are not offered to the AI SDK.
+
+## Durable report generation with BullMQ
+
+See [Durable tasks](/durable-tasks) and `examples/bullmq-jobs`.
+
+## Tracing
+
+```ts
+import { withTracing } from "@trpc-mcp/otel";
+const traced = withTracing(createToolRegistry({ router, createContext }));
+```
+
+One span per call (`trpc-mcp.tool.call`) with tool name, path, type, transport and result. Inputs and outputs are not recorded unless `recordIo: true`. See [Observability](/observability).

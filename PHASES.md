@@ -120,16 +120,16 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 - [x] Chat panel using `useChat` with `toAiSdkTools` (scripted demo model; no API key)
 - [x] Socket.IO progress streaming (durable task progress + live call log)
 - [x] ECharts latency and usage charts
-- [ ] Docker Compose for the whole thing
+- [x] Docker Compose for the whole thing (docker-compose.yml + docker/demo.Dockerfile)
 - [x] Playwright E2E for core flows (5 tests: role visibility, form call + log, durable task over Socket.IO, chat, charts)
 
-**Exit:** `docker compose up` gives a working demo with role-based tool visibility.
+**Exit:** `docker compose up` gives a working demo with role-based tool visibility. ? (Playwright 5/5 against the compose stack on :3000)
 
 ## Phase 8: Docs and observability demo
 - [x] Marketing landing page (apps/landing) — static Next.js export, cream/red/black theme, glassmorphism, Framer Motion, WebGL hero shader, 3D logo, favicon
-- [ ] Docs site (quickstart, concepts, recipes, API reference)
-- [ ] OpenTelemetry + Prometheus + Grafana demo dashboards
-- [ ] README GIF and diagrams
+- [x] Docs site (quickstart, concepts, recipes, API reference) - apps/docs, static export; API and architecture pages render API.md / ARCHITECTURE.md
+- [x] OpenTelemetry + Prometheus + Grafana demo dashboards (compose profile `observability`, spanmetrics, provisioned dashboard)
+- [x] README diagrams (SVG + Mermaid). GIF: placeholder only, needs a human recording
 
 ## Phase 9: Release
 - [ ] API review and freeze

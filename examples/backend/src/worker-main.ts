@@ -4,6 +4,7 @@
  * the database), so policy and middleware run with fresh state.
  */
 
+import "./telemetry.js"; // first: registers the tracer provider
 import { createTaskRunner } from "@trpc-mcp/core";
 import { contextFromPrincipal, type AppContext } from "./context.js";
 import { registry, taskExecutor, taskStore } from "./infra.js";

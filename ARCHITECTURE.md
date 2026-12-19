@@ -93,6 +93,25 @@ runner (same or another process)
 reconciler: re-submit never-claimed tasks; settle expired leases failed "Task interrupted"; delete expired tasks
 ```
 
+```mermaid
+sequenceDiagram
+    participant C as MCP client
+    participant S as MCP server
+    participant T as TaskStore (Redis)
+    participant W as Worker (BullMQ)
+    C->>S: tools/call (+ tasks extension)
+    S->>T: create(owner, input)
+    S-->>W: submit { taskId }
+    S-->>C: CreateTaskResult (taskId)
+    W->>T: claim (once, lease)
+    W->>W: createTaskContext(principal), registry.call
+    W->>T: heartbeat (statusMessage, cancel)
+    W->>T: settle (compare-and-set)
+    C->>S: tasks/get taskId (later, any instance)
+    S->>T: get(owner)
+    S-->>C: completed + result
+```
+
 - Wire handling (`tasks/get|update|cancel`, `-32021`, `-32602`, era gating) is the SDK's `TasksExtension`; `packages/mcp/src/tasks.ts` adapts our `TaskStore` to the SDK store and is the only file that imports `ext/tasks`.
 - With tasks on, each serving unit is an SDK `McpServer` (required by the extension API) whose low-level `server` carries our `tools/*` handlers. The context is built before the server, because the extension reads the principal synchronously.
 - Core stays protocol-agnostic and dependency-free: stores `ToolCallResult`; mcp renders `CallToolResult` at read time.

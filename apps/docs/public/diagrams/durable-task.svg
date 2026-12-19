@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">
+  <title>Durable task sequence: create, queue, claim, run, settle, poll</title>
+  <defs>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#333"/>
+    </marker>
+  </defs>
+  <rect width="760" height="360" fill="#fffdf8"/>
+  <g text-anchor="middle" font-weight="600">
+    <text x="80" y="24">MCP client</text>
+    <text x="270" y="24">MCP server</text>
+    <text x="470" y="24">TaskStore (Redis)</text>
+    <text x="670" y="24">Worker</text>
+  </g>
+  <g stroke="#bbb" stroke-dasharray="4 4">
+    <path d="M80 34 V345"/><path d="M270 34 V345"/><path d="M470 34 V345"/><path d="M670 34 V345"/>
+  </g>
+  <g stroke="#333" stroke-width="1.4" marker-end="url(#b)" fill="none">
+    <path d="M80 60 H266"/>
+    <path d="M270 90 H466"/>
+    <path d="M270 120 H666" stroke-dasharray="5 3"/>
+    <path d="M270 150 H84"/>
+    <path d="M670 180 H474"/>
+    <path d="M670 215 H474"/>
+    <path d="M670 250 H474"/>
+    <path d="M80 290 H266"/>
+    <path d="M270 305 H466"/>
+    <path d="M270 330 H84"/>
+  </g>
+  <g fill="#111">
+    <text x="90" y="54">tools/call + tasks extension</text>
+    <text x="280" y="84">create (owner, input)</text>
+    <text x="280" y="114">submit { taskId } via BullMQ</text>
+    <text x="90" y="144" fill="#c8102e">CreateTaskResult (taskId)</text>
+    <text x="480" y="174">claim (once, with lease)</text>
+    <text x="480" y="209">heartbeat (progress, cancel)</text>
+    <text x="480" y="244">settle (compare-and-set)</text>
+    <text x="90" y="284">tasks/get taskId (any time later)</text>
+    <text x="280" y="299">get (owner check)</text>
+    <text x="90" y="324" fill="#c8102e">completed + result</text>
+  </g>
+  <text x="560" y="140" font-size="11" fill="#555">context rebuilt from principal;</text>
+  <text x="560" y="154" font-size="11" fill="#555">policy + middleware run again</text>
+</svg>

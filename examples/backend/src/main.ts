@@ -4,6 +4,7 @@
  * runs `pnpm worker` in its own container).
  */
 
+import "./telemetry.js"; // first: registers the tracer provider
 import { createTaskRunner } from "@trpc-mcp/core";
 import { contextFromPrincipal, type AppContext } from "./context.js";
 import { env } from "./env.js";

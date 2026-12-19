@@ -4,6 +4,7 @@
  */
 
 import { createToolRegistry } from "@trpc-mcp/core";
+import { withTracing } from "@trpc-mcp/otel";
 import { BullMqTaskExecutor, RedisTaskStore } from "@trpc-mcp/tasks-bullmq";
 import IORedis from "ioredis";
 import { anonymous, type AppContext } from "./context.js";
@@ -27,4 +28,7 @@ export const registryOptions = {
   policy,
 };
 
-export const registry = createToolRegistry<AppRouter, AppContext>(registryOptions);
+// Traced (no-op without a tracer provider). Used by the playground REST
+// routes and the task worker. The MCP handler and the chat build their own
+// registries internally, so their calls are not traced (see API_REVIEW.md).
+export const registry = withTracing(createToolRegistry<AppRouter, AppContext>(registryOptions));
