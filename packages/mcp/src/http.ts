@@ -37,7 +37,7 @@ function isAuthMode(value: unknown): value is HttpAuthMode {
  * no `initialize`) and 2025-era clients (`initialize` handshake) via the
  * SDK's stateless legacy fallback.
  *
- * Runs on Node 20+, Bun, Deno, Cloudflare Workers, Hono, Next.js Route
+ * Runs on Node 22+, Bun, Deno, Cloudflare Workers, Hono, Next.js Route
  * Handlers - anything that speaks Web Standard `Request`/`Response`.
  *
  * Stateless: every request gets a fresh server and builds its context from

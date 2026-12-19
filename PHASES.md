@@ -9,7 +9,7 @@ Each phase has a goal, tasks, and exit criteria. Do not start a phase until the 
 - [x] ESLint, Prettier, Vitest base config
 - [x] tsup config template (ESM + CJS + dts)
 - [x] Changesets initialized
-- [x] GitHub Actions: lint, typecheck, test, build on Node 20/22
+- [x] GitHub Actions: lint, typecheck, test, build (Node 20/22 until run 3; now 22/24)
 - [x] `publint` and `attw` scripts
 
 **Exit:** `pnpm build && pnpm test` green locally and in CI.
@@ -159,7 +159,7 @@ Report: [`reports/run-2/OVERNIGHT.md`](./reports/run-2/OVERNIGHT.md), security: 
 Report: [`reports/run-3/OVERNIGHT.md`](./reports/run-3/OVERNIGHT.md).
 - [x] 1. `docker compose up --build` and the Playwright E2E suite: no regression from run 2 (5/5; MCP endpoint checked with the SDK client); a first-load flake fixed with a warm-up step
 - [x] 2. Per-principal task quota in both stores (default 10, `TOO_MANY_REQUESTS`); Redis reconcile in bounded ZSCAN batches (20,000 tasks: longest script 12 ms, was 135 ms); README "Known limitations"
-- [ ] 3. Node 22+ (engines, CI, `ci:linux`, docs, landing page, peer-matrix text)
+- [x] 3. Node 22+ (engines `>=22` in the root and all 5 packages; CI and `ci:linux` run 22 and 24; docs, landing page, peer-matrix text)
 - [ ] 4. PHASES.md, API.md and the docs site match the code
 
 ## Backlog

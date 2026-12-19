@@ -98,7 +98,9 @@ Same script, same cells, Redis up, on the run-2 code (tasks 1a to 1g). The test 
 | ai-latest | ai 7.1.14 | pass | 201 passed, 0 skipped, 0 failed |
 | bullmq-latest | bullmq 6.7.15 | pass | 201 passed, 0 skipped, 0 failed |
 
-npm on 2026-12-19: `@modelcontextprotocol/server` and `/client` latest are still 2.6.0 (no 2.6.x patch, no 2.7), so `~2.6.0` and `^2.6.0` resolve to the same version today. The "latest" caveat above still applies (true latest: tRPC 11.37.2, ai 7.1.15, BullMQ 6.7.16). Node 20 and Linux are covered by `pnpm ci:linux` (task 3).
+npm on 2026-12-19: `@modelcontextprotocol/server` and `/client` latest are still 2.6.0 (no 2.6.x patch, no 2.7), so `~2.6.0` and `^2.6.0` resolve to the same version today. The "latest" caveat above still applies (true latest: tRPC 11.37.2, ai 7.1.15, BullMQ 6.7.16). In run 2, Node 20 and Linux were covered by `pnpm ci:linux`.
+
+**Node versions (run 3).** The packages now declare `engines: { node: ">=22" }`: Node 20 is end-of-life since 2026-04-30, and `ai` 7 and vitest 5 already required 22. The matrix cells above run on the host Node (24); Node 22 and 24 on Linux are covered by `pnpm ci:linux` and the GitHub Actions test matrix (22 and 24 × zod 3 and 4). Node 20 is no longer tested.
 
 ## Pack and publish dry run
 

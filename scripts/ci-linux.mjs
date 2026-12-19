@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Linux CI in Docker (run 2, task 3). For each Node version (default 20 and
- * 22) a fresh `node:<version>` container installs and runs typecheck, lint,
+ * Linux CI in Docker (run 2, task 3). For each Node version (default 22 and
+ * 24) a fresh `node:<version>` container installs and runs typecheck, lint,
  * test, build and check:publish, against real Redis and Postgres containers
  * on a private docker network. Versions run one after the other.
  *
@@ -11,8 +11,8 @@
  * and Postgres are removed afterwards; the pnpm store volume
  * (`trpc-mcp-ci-pnpm-store`) is kept as a download cache.
  *
- * Usage: pnpm ci:linux [--node 20,22] [--keep]
- *   --node   comma-separated Node major versions (default "20,22")
+ * Usage: pnpm ci:linux [--node 22,24] [--keep]
+ *   --node   comma-separated Node major versions (default "22,24"; engines is >=22)
  *   --keep   keep the network, Redis and Postgres after the run
  * Needs: docker. Logs: printed paths under the OS temp directory.
  */
@@ -26,7 +26,7 @@ import { parseArgs } from "node:util";
 const root = resolve(import.meta.dirname, "..");
 const { values } = parseArgs({
   options: {
-    node: { type: "string", default: "20,22" },
+    node: { type: "string", default: "22,24" },
     keep: { type: "boolean", default: false },
   },
 });

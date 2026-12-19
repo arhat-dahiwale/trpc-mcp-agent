@@ -40,7 +40,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [20, 22]
+        # The supported floor (engines >=22) and the LTS the project is developed on.
+        node: [22, 24]
         zod: [3, 4]
     steps:
       - uses: actions/checkout@v4

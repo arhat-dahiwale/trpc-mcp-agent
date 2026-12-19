@@ -47,7 +47,7 @@ Each of the three examples also has an in-memory durable task (`report`) and tes
 ## AI SDK chat with the same tools
 
 ```bash
-pnpm add @trpc-mcp/ai-sdk ai   # ai 7 requires Node 22+
+pnpm add @trpc-mcp/ai-sdk ai
 ```
 
 ```ts

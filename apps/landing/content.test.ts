@@ -8,6 +8,7 @@ import {
   INSTALL_COMMAND,
   MCP_SERVER_SNIPPET,
   PACKAGES,
+  REQUIREMENTS,
   ROUTER_SNIPPET,
 } from "./content";
 
@@ -42,6 +43,15 @@ describe("landing content", () => {
     expect(readme).toContain(MCP_SERVER_SNIPPET);
     expect(readme).toContain(INSPECTOR_COMMAND);
     expect(readme).toContain(INSTALL_COMMAND);
+    expect(readme).toContain(REQUIREMENTS);
+  });
+
+  it("states the same Node requirement as the published packages' engines", () => {
+    const engines = JSON.parse(sourceOf("../../packages/core/package.json")) as {
+      engines: { node: string };
+    };
+    expect(engines.engines.node).toBe(">=22");
+    expect(REQUIREMENTS).toContain("Node 22 or later");
   });
 
   it("hero copy matches the README positioning", () => {

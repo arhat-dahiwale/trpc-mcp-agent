@@ -17,6 +17,10 @@ export const HERO_TAGLINE =
 export const INSTALL_COMMAND =
   "pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/server @trpc/server zod\npnpm add -D tsx";
 
+// Copied from the README quickstart, like the snippets (content.test.ts checks it).
+export const REQUIREMENTS =
+  'Requires Node 22 or later. The snippets are ES modules (top-level `await`): set `"type": "module"` in your `package.json`.';
+
 export const ROUTER_SNIPPET = `// router.ts
 import { initTRPC } from "@trpc/server";
 import { z } from "zod";

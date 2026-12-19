@@ -9,7 +9,7 @@
  *   1. the quickstart (router.ts + mcp-server.ts) over stdio, with a 2025-era
  *      and a 2026-07-28 client
  *   2. the HTTP handler snippet, driven by the MCP SDK client
- *   3. the AI SDK snippet, with a mock model (no API key; needs Node 22+)
+ *   3. the AI SDK snippet, with a mock model (no API key)
  *   4. a durable task over stdio with RedisTaskStore + BullMqTaskExecutor
  *      against real Redis, including a second user who must not see it
  *   5. `withTracing` from the otel tarball around a registry (no OTel SDK)
@@ -36,6 +36,12 @@ const { values } = parseArgs({ options: { keep: { type: "boolean", default: fals
 const PACKAGES = ["core", "mcp", "ai-sdk", "otel", "tasks-bullmq"];
 const REDIS_URL = process.env.REDIS_URL ?? "redis://127.0.0.1:6399";
 const nodeMajor = Number(process.versions.node.split(".")[0]);
+if (nodeMajor < 22) {
+  process.stderr.write(
+    `smoke:tarballs needs Node 22 or later, like the packages (engines >=22); this is ${process.versions.node}.\n`,
+  );
+  process.exit(1);
+}
 
 const results = [];
 function record(name, ok, detail = "") {
@@ -390,16 +396,8 @@ try {
   );
   const otel = tsx("harness/check-otel.ts");
   record("otel withTracing around a tarball registry", otel.ok, tail(otel.out, otel.ok ? 2 : 40));
-  if (nodeMajor >= 22) {
-    const ai = tsx("harness/check-ai.ts");
-    record("AI SDK snippet with a mock model", ai.ok, tail(ai.out, ai.ok ? 3 : 40));
-  } else {
-    record(
-      "AI SDK snippet with a mock model",
-      null,
-      `ai 7 requires Node 22+ (running ${process.versions.node})`,
-    );
-  }
+  const ai = tsx("harness/check-ai.ts");
+  record("AI SDK snippet with a mock model", ai.ok, tail(ai.out, ai.ok ? 3 : 40));
   if (await redisReachable(REDIS_URL)) {
     const tasks = tsx("harness/check-tasks.ts", {
       REDIS_URL,

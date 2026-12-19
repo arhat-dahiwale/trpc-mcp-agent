@@ -5,7 +5,7 @@ pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/server @trpc/server 
 pnpm add -D tsx
 ```
 
-The snippets are ES modules (top-level `await`): set `"type": "module"` in your `package.json`.
+Requires Node 22 or later. The snippets are ES modules (top-level `await`): set `"type": "module"` in your `package.json`.
 
 Mark the procedures agents may call:
 
