@@ -42,6 +42,8 @@ export const DELETE = handler;
 
 Express needs a small Node-to-fetch adapter; see `examples/http-express/server.ts`.
 
+Each of the three examples also has an in-memory durable task (`report`) and tests that drive it with a 2026-07-28 SDK client: one user's task id gets `-32602` (the unknown-task answer) for every other user.
+
 ## AI SDK chat with the same tools
 
 ```bash

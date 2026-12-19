@@ -13,12 +13,26 @@ import type { Express } from "express";
 import { Readable } from "node:stream";
 import { initTRPC, TRPCError } from "@trpc/server";
 import { z } from "zod";
-import type { McpMeta } from "@trpc-mcp/core";
+import {
+  createTaskRunner,
+  createToolRegistry,
+  InMemoryTaskStore,
+  InProcessTaskExecutor,
+  type McpMeta,
+  type TaskPrincipal,
+  type TransportInfo,
+} from "@trpc-mcp/core";
 import { createHttpHandler } from "@trpc-mcp/mcp";
 
 interface ApiContext {
   userId: string | null;
 }
+
+// Demo bearer tokens. Replace with real verification in production.
+const TOKENS: Record<string, string> = {
+  "demo-token": "u-express",
+  "demo-token-2": "u-express-2",
+};
 
 const t = initTRPC.context<ApiContext>().meta<McpMeta>().create();
 
@@ -40,20 +54,50 @@ const appRouter = t.router({
     .meta({ mcp: { expose: true, description: "Add a task (auth required)" } })
     .input(z.object({ title: z.string() }))
     .mutation(({ input, ctx }) => ({ added: input.title, by: ctx.userId })),
+
+  // Durable task (MCP Tasks extension): 2026-07-28 clients that declare the
+  // extension get a task id at once; others wait for the result.
+  report: t.procedure
+    .use(requireUser)
+    .meta({ mcp: { expose: true, description: "Build a report (durable task)", task: "optional" } })
+    .input(z.object({ title: z.string() }))
+    .mutation(async ({ input, ctx }) => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return { report: input.title, by: ctx.userId };
+    }),
 });
+
+async function createContext(info: TransportInfo): Promise<ApiContext> {
+  if (info.transport !== "http") return { userId: null };
+  const auth = info.request.headers.get("authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  return { userId: TOKENS[token] ?? null };
+}
+
+// The task owner is the authenticated user; anonymous callers get no task.
+const principal = (ctx: ApiContext): TaskPrincipal | undefined =>
+  ctx.userId === null ? undefined : { id: ctx.userId };
+
+// In memory (not restart-safe); see examples/bullmq-jobs for Redis + BullMQ.
+const store = new InMemoryTaskStore();
+const executor = new InProcessTaskExecutor();
+// The worker rebuilds the caller's context from the stored principal.
+void executor.start(
+  createTaskRunner<ApiContext>({
+    store,
+    registry: createToolRegistry({ router: appRouter, createContext }),
+    createTaskContext: (owner) => ({ userId: owner.id }),
+  }),
+);
 
 const mcpHandler = createHttpHandler({
   router: appRouter,
   name: "express-demo",
   version: "0.1.0",
-  // createContext below authenticates the bearer token.
+  // createContext authenticates the bearer token.
   auth: "custom",
-  createContext: async (info) => {
-    if (info.transport !== "http") return { userId: null };
-    const auth = info.request.headers.get("authorization") ?? "";
-    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-    return token === "demo-token" ? { userId: "u-express" } : { userId: null };
-  },
+  createContext,
+  tasks: { store, executor, principal },
 });
 
 /** Node req/res -> fetch Request. */
