@@ -610,6 +610,6 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 - Added `reports/README.md` (one line per run), `reports/run-2/OVERNIGHT.md`, and an AGENTS.md rule (section 1, step 5).
 **Correction to earlier entries:** Sessions 4-13 mention `T0_REPORT.md`, `OVERNIGHT.md` and `API_REVIEW.md` at the repo root; they now live at the paths above. Past entries are not edited (append-only).
 **Dependencies added/removed:** none.
-**Verification:** grep outside `reports/` and LOGS.md finds no old paths; prettier, lint, typecheck and tests for docs and examples-backend (see below).
+**Verification:** grep outside `reports/` and LOGS.md finds no old paths. `prettier --check .` clean. `turbo run typecheck lint test --force` for `@trpc-mcp/docs` and `@trpc-mcp/examples-backend`: 11/11 tasks; docs 10 passed; examples-backend 11 skipped (Postgres and Redis containers were stopped). The full suite was not re-run (only docs and comments changed). Commits: 6255dde (moves), 1c4800e (links, reports/README.md, AGENTS.md rule). _(Completed in Session 15 at the user's request; it originally said "see below" with nothing below.)_
 **Problems / blockers:** the brief names `SECURITY_REVIEW.md` for this run but has no security-review task; not created.
 **Status:** completed
