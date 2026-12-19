@@ -107,8 +107,10 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 
 **Exit:** after killing and restarting server and worker: queued task completes with the same ID; running query is not retried; interrupted mutation settles `failed`. ? (`restart.test.ts`: SIGKILL server + worker, Redis container restarted with AOF, same ids; query and mutation `failed` "Task interrupted", run counters stay at 1)
 
-### T4: Demo and release
-- [ ] Folds into Phases 7 to 9
+### T4: Examples, docs, demo and release
+- [x] examples/bullmq-jobs rewritten as a durable task example (polling pattern removed)
+- [x] README "Durable tasks" section
+- [ ] Demo and release fold into Phases 7 to 9
 
 ## Phase 7: Example backend and playground
 **Goal:** Demo app.

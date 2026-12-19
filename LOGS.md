@@ -508,3 +508,13 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 **Problems / blockers:** none.
 **Next steps:** T4 examples and docs.
 **Status:** completed
+---
+## Session 8: 2026-12-18 | Kiro (unattended overnight run) | T4 Examples and docs
+**Goal:** Replace the polling pattern in examples/bullmq-jobs with a durable task example; README section.
+**Work done:** router.ts (`reports.generate` with `task: "optional"`, does the work itself with progress), queue.ts (Redis store + BullMQ executor factory), worker.ts + worker-main.ts (task runner), server.ts (stdio, in-process worker unless WORKER=separate, reconciler), jobs.test.ts (3 tests, skipIf no Redis); jobs-stale-snapshot.test.ts removed (the polling code it covered is gone). README "Durable tasks" section, packages table, example README.
+**Dependencies added/removed:** examples/bullmq-jobs: `@trpc-mcp/tasks-bullmq` (workspace), `@modelcontextprotocol/client` 2.6.0 (dev).
+**Verification:** example typecheck, lint, test 3/3 with Redis. Automated Inspector equivalent: a temporary SDK client (deleted) spawned `server.ts` over stdio with the tasks extension, got a task, waited: `completed` with the report URL. No processes left.
+**Unattended decisions:**
+- Removed `jobs-stale-snapshot.test.ts`: it pinned a bug in the polling code that no longer exists.
+- Example rendering speed configurable via `REPORT_PAGE_MS` (default 30 ms): keeps tests fast; demo can slow it down.
+**Status:** completed

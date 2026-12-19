@@ -106,6 +106,40 @@ const tools = await toAiSdkTools({ router: appRouter, createContext: () => ({ us
 const result = streamText({ model, tools, prompt: "Find my notes about pricing" });
 ```
 
+## Durable tasks
+
+Mark a slow procedure as a task. Clients that support the MCP Tasks extension (`io.modelcontextprotocol/tasks`, spec 2026-07-28) get a task id at once, can disconnect, and poll later, even after a restart. Other clients still wait for the result.
+
+```ts
+generate: t.procedure
+  .meta({ mcp: { expose: true, description: "Generate a report", task: "optional" } })
+  .input(z.object({ from: z.string(), to: z.string() }))
+  .mutation(async ({ input, ctx }) => { /* ctx.mcp.progress(...) */ }),
+```
+
+```ts
+import { RedisTaskStore, BullMqTaskExecutor } from "@trpc-mcp/tasks-bullmq";
+import { createTaskRunner, createToolRegistry, startTaskReconciler } from "@trpc-mcp/core";
+
+const store = new RedisTaskStore({ redis });
+const executor = new BullMqTaskExecutor({ connection: redis });
+
+// MCP server: store the task with the caller's identity (never a token).
+createHttpHandler({ router, name, version, createContext,
+  tasks: { store, executor, principal: (ctx) => (ctx.user ? { id: ctx.user.id } : undefined) } });
+startTaskReconciler({ store, executor });
+
+// Worker: rebuild a context from that identity; policy and middleware run again.
+await executor.start(createTaskRunner({ store, registry: createToolRegistry({ router, createContext }),
+  createTaskContext: (principal) => loadUserContext(principal.id) }));
+```
+
+- `task: "required"` refuses clients without the extension (`-32021`) instead of holding a request open.
+- A task belongs to the caller who created it; anyone else gets the same answer as for an unknown id.
+- Tool errors are results (`completed` + `isError`); a worker that dies mid-task leaves the task `failed` ("Task interrupted") and it is never re-run.
+- `InMemoryTaskStore` and `InProcessTaskExecutor` from core work for tests and local use (not restart-safe).
+- See [`examples/bullmq-jobs`](./examples/bullmq-jobs) and DURABLE_TASKS.md.
+
 ## Packages
 
 | Package | Purpose |
@@ -114,6 +148,7 @@ const result = streamText({ model, tools, prompt: "Find my notes about pricing" 
 | `@trpc-mcp/mcp` | MCP server adapter (stdio + Streamable HTTP) |
 | `@trpc-mcp/ai-sdk` | Vercel AI SDK `tool()` adapter |
 | `@trpc-mcp/otel` | OpenTelemetry spans for tool calls (API only) |
+| `@trpc-mcp/tasks-bullmq` | Restart-safe durable tasks: Redis task store + BullMQ executor |
 
 ## Key design choices
 
@@ -125,7 +160,7 @@ const result = streamText({ model, tools, prompt: "Find my notes about pricing" 
 ## Repo layout
 
 ```
-packages/   published libraries (core, mcp, ai-sdk, otel) and test-utils
+packages/   published libraries (core, mcp, ai-sdk, otel, tasks-bullmq) and test-utils
 apps/       landing page (playground and docs are planned: Phases 7 and 8)
 examples/   runnable examples: quickstart, stdio-demo, http-hono, http-express,
             http-next, bullmq-jobs (the full Express + Drizzle backend is Phase 7)
