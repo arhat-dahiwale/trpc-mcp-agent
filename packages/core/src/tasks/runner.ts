@@ -109,7 +109,7 @@ export function createTaskRunner<Ctx>(options: TaskRunnerOptions<Ctx>): TaskRunn
       // One last beat picks up a cancel request that raced with completion.
       await beat();
       if (lost) return;
-      if (cancelRequested && !result.ok && result.error?.code === "CANCELLED") {
+      if (cancelRequested && !result.ok && result.error.code === "CANCELLED") {
         await store.settle(taskId, lease, { kind: "cancelled" });
       } else {
         await store.settle(taskId, lease, { kind: "completed", result });

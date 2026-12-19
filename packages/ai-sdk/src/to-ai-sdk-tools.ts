@@ -67,12 +67,7 @@ export async function toAiSdkTools<TRouter extends AnyRouter, Ctx>(
         if (result.ok) {
           return result.data ?? null;
         }
-        return {
-          error: {
-            code: result.error?.code ?? "INTERNAL",
-            message: result.error?.message ?? "Internal error.",
-          },
-        };
+        return { error: { code: result.error.code, message: result.error.message } };
       },
     });
   }

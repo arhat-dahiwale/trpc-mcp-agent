@@ -30,7 +30,7 @@ export async function logToolCall(
   input: unknown,
   result: ToolCallResult,
 ): Promise<ToolCallRow> {
-  const status = result.ok ? "ok" : result.error?.code === "NOT_FOUND" ? "denied" : "error";
+  const status = result.ok ? "ok" : result.error.code === "NOT_FOUND" ? "denied" : "error";
   const [row] = await db
     .insert(schema.toolCalls)
     .values({
@@ -39,7 +39,7 @@ export async function logToolCall(
       source,
       toolName,
       status,
-      errorCode: result.error?.code ?? null,
+      errorCode: result.ok ? null : result.error.code,
       durationMs: Math.round(result.durationMs),
       ...(logIo
         ? { input: input ?? null, output: (result.ok ? result.data : result.error) ?? null }

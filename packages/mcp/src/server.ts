@@ -65,8 +65,7 @@ function toCallToolResult(
       ...(data !== undefined ? { structuredContent: data } : {}),
     };
   }
-  const code = result.error?.code ?? "INTERNAL";
-  const message = result.error?.message ?? "Internal error.";
+  const { code, message } = result.error;
   return {
     content: [{ type: "text", text: JSON.stringify({ code, message }) }],
     isError: true,
@@ -202,7 +201,7 @@ export function buildMcpServer<TRouter extends AnyRouter, Ctx>(
         : {}),
     });
 
-    if (result.error?.code === "CANCELLED") {
+    if (!result.ok && result.error.code === "CANCELLED") {
       // The client already aborted; per the MCP spec it will not process a
       // response for the cancelled request. Surface it as a tool error so
       // the late response is still well-formed.

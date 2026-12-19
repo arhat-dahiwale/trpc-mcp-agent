@@ -73,7 +73,7 @@ describe.skipIf(!up)("RedisTaskStore", () => {
     expect(await s.claim(view.taskId, lease("w2"))).toBeUndefined();
     expect(await s.claim(view.taskId, lease())).toBeUndefined();
     expect(await s.settle(view.taskId, lease("w2"), { kind: "cancelled" })).toBe(false);
-    const result = { ok: true, data: { done: 1 }, durationMs: 3 };
+    const result = { ok: true as const, data: { done: 1 }, durationMs: 3 };
     expect(await s.settle(view.taskId, lease(), { kind: "completed", result })).toBe(true);
     expect(await s.settle(view.taskId, lease(), { kind: "cancelled" })).toBe(false);
     expect(await s.get(view.taskId, principalKey(alice))).toMatchObject({

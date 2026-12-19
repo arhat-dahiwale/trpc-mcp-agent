@@ -142,7 +142,7 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 ## Hardening (run 2, before release)
 Report: [`reports/run-2/OVERNIGHT.md`](./reports/run-2/OVERNIGHT.md), security: [`reports/run-2/SECURITY_REVIEW.md`](./reports/run-2/SECURITY_REVIEW.md).
 - [x] 1a. Adapters accept a prebuilt `registry` (API review finding 1); demo traces MCP and chat calls
-- [ ] 1b. `ToolCallResult` discriminated on `ok` (finding 2)
+- [x] 1b. `ToolCallResult` discriminated on `ok` (finding 2)
 - [ ] 1c. Remove `meta.mcp.longRunning` (finding 3)
 - [ ] 1d. `introspectRouter` off the package root (finding 4)
 - [ ] 1e. `createHttpHandler` explicit `auth` option, regex warning removed (finding 6)

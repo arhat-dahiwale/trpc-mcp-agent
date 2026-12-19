@@ -13,7 +13,7 @@
 import { Readable } from "node:stream";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { toAiSdkTools } from "@trpc-mcp/ai-sdk";
-import { principalKey } from "@trpc-mcp/core";
+import { principalKey, type ToolRegistry } from "@trpc-mcp/core";
 import { createHttpHandler } from "@trpc-mcp/mcp";
 import { convertToModelMessages, stepCountIs, streamText, type UIMessage } from "ai";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
@@ -34,6 +34,7 @@ import {
   logToolCall,
   usageStats,
   type ToolCallRow,
+  type ToolCallSource,
 } from "./tool-log.js";
 
 export interface AppEvents {
@@ -104,9 +105,23 @@ export function createApp(events: AppEvents): Express {
   // Better Auth reads the raw body itself: mount before express.json().
   app.all("/api/auth/{*splat}", toNodeHandler(auth));
 
+  // Call log: every MCP and chat call is written to tool_calls (I/O only with
+  // LOG_TOOL_IO=1) and pushed to the organization's live log.
+  const logged = (source: ToolCallSource): ToolRegistry<AppRouter, AppContext> => ({
+    ...registry,
+    async call(name, input, ctx, opts) {
+      const result = await registry.call(name, input, ctx, opts);
+      if (ctx.organizationId !== null) {
+        events.toolCall(ctx.organizationId, await logToolCall(ctx, source, name, input, result));
+      }
+      return result;
+    },
+  });
+  const chatRegistry = logged("chat");
+
   // The shared, traced registry: MCP calls produce trpc-mcp.tool.call spans.
   const mcpHandler = createHttpHandler<AppRouter, AppContext>({
-    registry,
+    registry: logged("mcp-http"),
     name: "trpc-mcp-demo",
     version: "0.1.0",
     instructions:
@@ -279,30 +294,18 @@ export function createApp(events: AppEvents): Express {
     handle(async (req, res, ctx) => {
       if (!requireOrg(ctx, res)) return;
       const messages = ((req.body ?? {}) as { messages?: UIMessage[] }).messages ?? [];
-      // Per request, from the shared traced registry: chat calls are traced too.
+      // Per request, from the shared traced registry: chat calls are traced
+      // and land in the call log with their real result and duration.
       const tools = await toAiSdkTools<AppRouter, AppContext>({
-        registry,
+        registry: chatRegistry,
         createContext: () => ctx,
       });
-      const organizationId = ctx.organizationId;
       const result = streamText({
         model: demoModel,
         system: "You are the demo organization assistant. Use the tools you are given.",
         messages: await convertToModelMessages(messages),
         tools,
         stopWhen: stepCountIs(3),
-        onStepFinish: async (step) => {
-          for (const call of step.toolResults) {
-            const output = call.output as { error?: { code?: string } } | undefined;
-            const failed = output?.error?.code;
-            const row = await logToolCall(ctx, "chat", call.toolName, undefined, {
-              ok: failed === undefined,
-              ...(failed !== undefined ? { error: { code: failed as never, message: "" } } : {}),
-              durationMs: 0,
-            });
-            events.toolCall(organizationId, row);
-          }
-        },
       });
       result.pipeUIMessageStreamToResponse(res);
     }),

@@ -54,6 +54,7 @@ interface RegistryOptions<TRouter, Ctx> {
 - The registry injects an `mcp` fragment (`{ progress, signal }`) into the context of every call; procedures observe `ctx.mcp.signal` and report via `ctx.mcp.progress`.
 - Errors are sanitized: `TRPCError` codes the developer throws intentionally (BAD_REQUEST, PARSE, UNPROCESSABLE_CONTENT, PAYLOAD_TOO_LARGE, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, TIMEOUT, CLIENT_CLOSED_REQUEST) keep their message; everything else becomes `INTERNAL` with a generic message. Stacks and causes never cross the boundary.
 - Unknown tool and denied tool return the identical `NOT_FOUND` result (`"Tool not found."`).
+- `ToolCallResult` is discriminated on `ok`: `{ ok: true; data; durationMs }` or `{ ok: false; error: { code, message }; durationMs }`. The other branch's field is typed `never`, so narrow (`if (result.ok)`) before reading `data` or `error`.
 - `outputSchema` is included when the procedure defines `.output(...)`.
 - Name collisions, invalid names, and unconvertible schemas throw `ToolRegistryError` at creation time.
 

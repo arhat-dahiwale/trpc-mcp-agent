@@ -28,12 +28,10 @@ export interface ToolInfo {
   task: "optional" | "required" | null;
 }
 
-export interface ToolCallResult {
-  ok: boolean;
-  data?: unknown;
-  error?: { code: string; message: string };
-  durationMs: number;
-}
+/** Mirrors `ToolCallResult` from @trpc-mcp/core (JSON from the backend). */
+export type ToolCallResult =
+  | { ok: true; data: unknown; error?: never; durationMs: number }
+  | { ok: false; error: { code: string; message: string }; data?: never; durationMs: number };
 
 export interface ToolCallRow {
   id: string;

@@ -93,12 +93,33 @@ export interface ToolDefinition {
 /** Subset of a tool definition passed to policy functions. */
 export type ToolInfo = Pick<ToolDefinition, "name" | "path" | "type" | "tags">;
 
-/** A sanitized tool result. Errors never carry stacks or context. */
-export interface ToolCallResult {
-  ok: boolean;
-  data?: unknown;
-  error?: { code: ToolErrorCode; message: string };
+/**
+ * A sanitized tool result, discriminated on `ok`. Narrow before reading:
+ * `if (result.ok) result.data; else result.error.code`. The other branch's
+ * field is typed `never`, so `result.error?.code` also type-checks.
+ * Errors never carry stacks or context.
+ */
+export type ToolCallResult = ToolCallSuccess | ToolCallFailure;
+
+export interface ToolCallSuccess {
+  ok: true;
+  /** The procedure's return value (may be `undefined`). */
+  data: unknown;
+  error?: never;
   durationMs: number;
+}
+
+export interface ToolCallFailure {
+  ok: false;
+  error: ToolCallError;
+  data?: never;
+  durationMs: number;
+}
+
+/** A sanitized error: a known code and a message that is safe to show. */
+export interface ToolCallError {
+  code: ToolErrorCode;
+  message: string;
 }
 
 /** Error codes that may cross the boundary. Denied and unknown both map to NOT_FOUND. */

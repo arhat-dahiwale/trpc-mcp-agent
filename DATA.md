@@ -43,12 +43,10 @@ export interface ToolDefinition {
   timeoutMs?: number;
 }
 
-export interface ToolCallResult {
-  ok: boolean;
-  data?: unknown;
-  error?: { code: string; message: string };   // sanitized
-  durationMs: number;
-}
+// Discriminated on `ok`; narrow before reading data or error.
+export type ToolCallResult =
+  | { ok: true; data: unknown; error?: never; durationMs: number }
+  | { ok: false; error: { code: ToolErrorCode; message: string }; data?: never; durationMs: number }; // sanitized
 
 export type ToolPolicy<Ctx> = (
   ctx: Ctx,
