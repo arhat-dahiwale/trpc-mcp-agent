@@ -15,8 +15,11 @@ Write your API once with tRPC and Zod. Let Claude, Cursor, or any agent call it 
 ## Quickstart
 
 ```bash
-pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/server
+pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/server @trpc/server zod
+pnpm add -D tsx
 ```
+
+The snippets are ES modules (top-level `await`): set `"type": "module"` in your `package.json`.
 
 ```ts
 // router.ts
@@ -101,6 +104,10 @@ const handler = createHttpHandler({
 
 ### Vercel AI SDK
 
+```bash
+pnpm add @trpc-mcp/ai-sdk ai   # ai 7 requires Node 22+
+```
+
 ```ts
 import { toAiSdkTools } from "@trpc-mcp/ai-sdk";
 import { streamText } from "ai";
@@ -125,10 +132,18 @@ generate: t.procedure
   .mutation(async ({ input, ctx }) => { /* ctx.mcp.progress(...) */ }),
 ```
 
+```bash
+pnpm add @trpc-mcp/tasks-bullmq bullmq ioredis
+```
+
 ```ts
+import IORedis from "ioredis";
 import { RedisTaskStore, BullMqTaskExecutor } from "@trpc-mcp/tasks-bullmq";
 import { createTaskRunner, createToolRegistry, startTaskReconciler } from "@trpc-mcp/core";
+import { createHttpHandler } from "@trpc-mcp/mcp";
 
+// BullMQ workers need maxRetriesPerRequest: null on the connection.
+const redis = new IORedis(process.env.REDIS_URL!, { maxRetriesPerRequest: null });
 const store = new RedisTaskStore({ redis });
 const executor = new BullMqTaskExecutor({ connection: redis });
 
@@ -198,6 +213,7 @@ pnpm changeset    # record a release note
 pnpm dev          # demo backend + playground (needs Postgres and Redis, see examples/backend)
 pnpm test:e2e     # Playwright against a running demo stack
 pnpm ci:linux     # typecheck, lint, test, build, check:publish in node:20 and node:22 containers (Docker)
+pnpm smoke:tarballs # pack the 5 packages, install them in a clean temp project, run this README (needs Redis)
 ```
 
 Requirements: Node 20+ (CI runs 20 and 22; vitest 5 and `ai` 7 declare Node 22+, so prefer 22 or 24 for development), pnpm 12 (see `packageManager`), Docker (only for the Redis and Postgres tests and `pnpm ci:linux`). Redis and Postgres tests read `REDIS_URL` and `DATABASE_URL` (defaults `redis://127.0.0.1:6399` and the demo Postgres on port 5439) and are reported as skipped when the service is unreachable.

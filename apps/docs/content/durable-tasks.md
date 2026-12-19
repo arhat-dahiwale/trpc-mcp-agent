@@ -23,10 +23,18 @@ generate: t.procedure
 
 ## Run it
 
+```bash
+pnpm add @trpc-mcp/tasks-bullmq bullmq ioredis
+```
+
 ```ts
+import IORedis from "ioredis";
 import { createTaskRunner, createToolRegistry, startTaskReconciler } from "@trpc-mcp/core";
+import { createHttpHandler } from "@trpc-mcp/mcp";
 import { BullMqTaskExecutor, RedisTaskStore } from "@trpc-mcp/tasks-bullmq";
 
+// BullMQ workers need maxRetriesPerRequest: null on the connection.
+const redis = new IORedis(process.env.REDIS_URL!, { maxRetriesPerRequest: null });
 const store = new RedisTaskStore({ redis });
 const executor = new BullMqTaskExecutor({ connection: redis });
 

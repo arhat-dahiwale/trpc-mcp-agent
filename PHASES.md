@@ -150,7 +150,7 @@ Report: [`reports/run-2/OVERNIGHT.md`](./reports/run-2/OVERNIGHT.md), security: 
 - [x] 1g. Finding 9 deferred; freeze list rewritten; durable-task exports tagged `@experimental`
 - [x] 2. MCP SDK pinned to `~2.6.0`; peer matrix re-run (5/5 cells pass, 201 tests each)
 - [x] 3. `pnpm ci:linux`: Node 20 and 22 on Linux with real Redis and Postgres (all steps pass on both; fixed: turbo dropped `REDIS_URL`/`DATABASE_URL`)
-- [ ] 4. `pnpm smoke:tarballs`: clean-room install of the packed packages
+- [x] 4. `pnpm smoke:tarballs`: clean-room install of the packed packages (14/14 checks; README install lines and the durable-task snippet fixed)
 - [ ] 5. 2026-07-28 client and cross-user task tests for the Hono, Express and Next examples
 - [ ] 6. Security review with negative tests
 - [ ] 7. Docs match the code; optional real chat model; CONTRIBUTING, SECURITY, issue templates

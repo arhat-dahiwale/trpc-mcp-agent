@@ -1,8 +1,11 @@
 # Quickstart
 
 ```bash
-pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/server
+pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/server @trpc/server zod
+pnpm add -D tsx
 ```
+
+The snippets are ES modules (top-level `await`): set `"type": "module"` in your `package.json`.
 
 Mark the procedures agents may call:
 

@@ -44,6 +44,10 @@ Express needs a small Node-to-fetch adapter; see `examples/http-express/server.t
 
 ## AI SDK chat with the same tools
 
+```bash
+pnpm add @trpc-mcp/ai-sdk ai   # ai 7 requires Node 22+
+```
+
 ```ts
 import { toAiSdkTools } from "@trpc-mcp/ai-sdk";
 import { convertToModelMessages, streamText } from "ai";
