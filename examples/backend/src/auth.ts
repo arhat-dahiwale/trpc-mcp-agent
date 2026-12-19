@@ -38,6 +38,13 @@ export const auth = betterAuth({
   baseURL: env.publicUrl,
   trustedOrigins: [env.publicUrl],
   emailAndPassword: { enabled: true },
+  // Rate limiting stays on (Better Auth enables it in production). The demo
+  // switches roles with one click, so sign-in allows more than the default.
+  rateLimit: { customRules: { "/sign-in/email": { window: 60, max: 30 } } },
+  // Behind the playground proxy (Next rewrites set x-forwarded-for). In the
+  // compose stack the backend is reachable only through that proxy; if you
+  // expose the backend directly, configure trustedProxies instead.
+  advanced: { ipAddress: { ipAddressHeaders: ["x-forwarded-for"] } },
   plugins: [
     organization({
       ac,
