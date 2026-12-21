@@ -1,10 +1,10 @@
 # API review (Phase 9, pre-freeze)
 
-Written during the unattended run on 2026-12-19. Updated in run 2 (hardening, 2026-12-19): findings 1 to 4, 6 and 7 are fixed, finding 9 is deferred, and the freeze list below is rewritten to match the exports after those fixes. Nothing here is frozen yet: a human must approve the freeze list. Sizes come from `node scripts/bundle-size.mjs` (built ESM, minified, peers external).
+Written during the unattended run on 2026-12-19. Updated in run 2 (hardening, 2026-12-19): findings 1 to 4, 6 and 7 are fixed, finding 9 is deferred, and the freeze list below is rewritten to match the exports after those fixes. Updated in run 4 (release preparation, 2026-12-20): the task-quota exports from run 3 joined the experimental list. Nothing here is frozen yet: a human must approve the freeze list. Sizes come from `node scripts/bundle-size.mjs` (built ESM, minified, peers external).
 
 ## Proposed freeze list (stable for 1.0)
 
-Every export of the four stable packages is in exactly one of the three lists below (stable, experimental, not proposed). Checked against each package's `src/index.ts` after run 2 task 1f.
+Every export of the five packages is in exactly one of the three lists below (stable, experimental, not proposed). Checked against each package's `src/index.ts` after run 2 task 1f, and again in run 4 with the TypeScript compiler's export list: 95 exports (core 73, mcp 11, tasks-bullmq 6, ai-sdk 3, otel 2), each in exactly one list.
 
 | Package | Stable exports |
 |---|---|
@@ -15,13 +15,15 @@ Every export of the four stable packages is in exactly one of the three lists be
 
 Removed since run 1 (breaking, each with a changeset): `introspectRouter` (no longer exported), `meta.mcp.longRunning` and `ToolDefinition.longRunning`, `HttpHandlerOptions.suppressAuthWarning`. `McpServerOptions`, `HttpHandlerOptions` and `AiSdkToolsOptions` became type aliases (unions through `ToolSource`), so they can no longer be extended with `interface ... extends`.
 
+Changed in run 3 (with a changeset): `ToolErrorCode` gained `"TOO_MANY_REQUESTS"`, the code of a reached task quota. Freezing `ToolErrorCode` freezes its members too: adding a code after 1.0 breaks exhaustive `switch`es, so a later code would need a major release.
+
 ## Experimental (tagged `@experimental` in TSDoc, may change in a minor)
 
-Everything durable-task related. Run 2 added the `@experimental` tag to each of these in the source, and API.md and the README say so.
+Everything durable-task related. Run 2 added the `@experimental` tag to each of these in the source, and API.md and the README say so. The task quota from run 3 belongs here too: its four core exports are listed below (run 4 tagged `taskQuotaMessage`, the one that lacked the tag), and its options (`maxActiveTasksPerPrincipal` in `InMemoryTaskStoreOptions` and `RedisTaskStoreOptions`, `reconcileBatchSize` in `RedisTaskStoreOptions`) are fields of types already in this list.
 
 | Package | Experimental exports |
 |---|---|
-| `@trpc-mcp/core` | `McpMeta.mcp.task`, `ToolTaskMode`, `ToolDefinition.task`, `CallOptions.awaitProcedure`, `TaskStore`, `TaskExecutor`, `TaskRunner`, `TaskPrincipal`, `TaskClaimValue`, `TaskView`, `TaskStatus`, `TaskOutcome`, `CreateTaskParams`, `CreateTaskContext`, `ClaimedTask`, `WorkerLease`, `HeartbeatResult`, `ReconcileResult`, `InMemoryTaskStore`, `InMemoryTaskStoreOptions`, `InProcessTaskExecutor`, `InProcessTaskExecutorOptions`, `createTaskRunner`, `TaskRunnerOptions`, `startTaskReconciler`, `ReconcilerOptions`, `TaskReconciler`, `normalizePrincipal`, `principalKey`, `MAX_PRINCIPAL_SIZE`, `TaskPrincipalError`, `assertValidTtl`, `DEFAULT_RETENTION_MS`, `INTERRUPTED_FAILURE` |
+| `@trpc-mcp/core` | `McpMeta.mcp.task`, `ToolTaskMode`, `ToolDefinition.task`, `CallOptions.awaitProcedure`, `TaskStore`, `TaskExecutor`, `TaskRunner`, `TaskPrincipal`, `TaskClaimValue`, `TaskView`, `TaskStatus`, `TaskOutcome`, `CreateTaskParams`, `CreateTaskContext`, `ClaimedTask`, `WorkerLease`, `HeartbeatResult`, `ReconcileResult`, `InMemoryTaskStore`, `InMemoryTaskStoreOptions`, `InProcessTaskExecutor`, `InProcessTaskExecutorOptions`, `createTaskRunner`, `TaskRunnerOptions`, `startTaskReconciler`, `ReconcilerOptions`, `TaskReconciler`, `normalizePrincipal`, `principalKey`, `MAX_PRINCIPAL_SIZE`, `TaskPrincipalError`, `assertValidTtl`, `DEFAULT_RETENTION_MS`, `INTERRUPTED_FAILURE`, `TaskQuotaExceededError`, `taskQuotaMessage`, `assertValidTaskQuota`, `DEFAULT_MAX_ACTIVE_TASKS_PER_PRINCIPAL` |
 | `@trpc-mcp/mcp` | `McpServerIdentity.tasks`, `McpTasksOptions`, `DEFAULT_TASK_TTL_MS`, `DEFAULT_TASK_POLL_INTERVAL_MS` |
 | `@trpc-mcp/tasks-bullmq` | the whole package: `RedisTaskStore`, `RedisTaskStoreOptions`, `RedisLike`, `BullMqTaskExecutor`, `BullMqTaskExecutorOptions`, `TaskJobData` |
 

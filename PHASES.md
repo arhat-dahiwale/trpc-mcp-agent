@@ -165,7 +165,7 @@ Report: [`reports/run-3/OVERNIGHT.md`](./reports/run-3/OVERNIGHT.md).
 ## Release preparation (run 4)
 Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md).
 - [x] 1a. S16: the playground server sets `X-Forwarded-For` from the connection and drops the client's value; E2E test that a spoofed header no longer bypasses the sign-in rate limit
-- [ ] 1b. Freeze list covers the task-quota exports; `taskQuotaMessage` tagged `@experimental`
+- [x] 1b. Freeze list covers the task-quota exports; `taskQuotaMessage` tagged `@experimental` (95 exports, each in exactly one list)
 - [ ] 1c. `pnpm ci:linux --node 26`; Node 26 in CI only if it passes
 - [ ] 2. Secret scan of the history and working tree; no tracked env files, build output or large files
 - [ ] 3. Repository hygiene: unused files and dependencies removed (`git rm`, each with a reason)

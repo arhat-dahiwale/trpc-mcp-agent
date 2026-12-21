@@ -27,7 +27,10 @@ export class TaskQuotaExceededError extends Error {
   }
 }
 
-/** The caller-facing message for a reached quota. */
+/**
+ * The caller-facing message for a reached quota.
+ * @experimental
+ */
 export function taskQuotaMessage(limit: number): string {
   return `Task quota reached: at most ${limit} active tasks per caller. Wait for one to finish or cancel one, then try again.`;
 }

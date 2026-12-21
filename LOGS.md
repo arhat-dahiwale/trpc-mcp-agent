@@ -701,6 +701,7 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 **Context read:** AGENTS.md, PHASES.md, LOGS.md (Sessions 15-16), `reports/run-3/OVERNIGHT.md`, `reports/run-1/API_REVIEW.md`, `reports/run-2/SECURITY_REVIEW.md`, and per task the files listed below.
 **Work done:**
 - 1a: the playground runs a custom Next server (`apps/playground/server.ts`, `lib/playground-server.ts`, `lib/client-address.ts`) that sets `X-Forwarded-For` from the connection and deletes client-sent `X-Forwarded-For`, `Forwarded` and `X-Real-IP` before Next's rewrites run; `pnpm dev` and `pnpm start` use it. 6 unit tests; Playwright `e2e/sign-in-rate-limit.spec.ts`. Docs: ARCHITECTURE section 7, README "Known limitations", SECURITY_REVIEW "Update after run 4", the `auth.ts` comment.
+- 1b: API_REVIEW freeze list: the four task-quota exports in the experimental list, a note on the quota options and on `ToolErrorCode` gaining `TOO_MANY_REQUESTS`; `taskQuotaMessage` tagged `@experimental`; the `task-quota` changeset says the quota exports are experimental. A throwaway TypeScript-compiler script (temp dir) listed the exports of every `src/index.ts`: 95, each in exactly one list (before: 4 in none).
 **Dependencies added/removed:**
 - `apps/playground`: `tsx` 4.23.15 (dependency). Reason: `pnpm start` and `pnpm dev` now run `server.ts`; the version is the one every other workspace package already uses, so the lockfile gained no new package.
 **Library APIs verified:**
