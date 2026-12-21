@@ -167,7 +167,7 @@ Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md).
 - [x] 1a. S16: the playground server sets `X-Forwarded-For` from the connection and drops the client's value; E2E test that a spoofed header no longer bypasses the sign-in rate limit
 - [x] 1b. Freeze list covers the task-quota exports; `taskQuotaMessage` tagged `@experimental` (95 exports, each in exactly one list)
 - [x] 1c. `pnpm ci:linux --node 26` passed (Node 26.15.1, all six steps, 307 tests, 0 skipped), so CI and `ci:linux` now run 22, 24 and 26
-- [ ] 2. Secret scan of the history and working tree; no tracked env files, build output or large files
+- [x] 2. Secret scan of the history and working tree (gitleaks 8.30.1 over all refs and the tree: no leaks); no tracked env files, build output or files over 5 MB
 - [ ] 3. Repository hygiene: unused files and dependencies removed (`git rm`, each with a reason)
 - [ ] 4. Repository files: LICENSE holder, SECURITY.md, CODE_OF_CONDUCT.md, SUPPORT.md, templates, CODEOWNERS, Dependabot, `.gitattributes`, `.editorconfig`, package metadata for provenance, README badge
 - [ ] 5. Private vulnerability reporting enabled
