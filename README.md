@@ -1,5 +1,7 @@
 # trpc-agent
 
+[![CI](https://github.com/arhat-dahiwale/trpc-mcp-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/arhat-dahiwale/trpc-mcp-agent/actions/workflows/ci.yml)
+
 Expose your existing tRPC router as an **MCP server** and a **Vercel AI SDK toolset**, with one line of setup.
 
 Write your API once with tRPC and Zod. Let Claude, Cursor, or any agent call it safely. Your middleware, auth, and validation run unchanged.
@@ -176,8 +178,6 @@ Sign in as one of four demo roles (owner, admin, member, viewer) and watch the v
 
 The chat uses a scripted model by default (no key, no network). Set `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` in your shell before `docker compose up` to chat with a real model instead (`CHAT_MODEL` picks the model id). Keep that stack local: anyone who can sign in, and the demo password is published, spends your key.
 
-<!-- README GIF placeholder: record the playground (sign in as viewer, then admin; run a durable task; chat). Not recordable in an unattended run. -->
-
 ![Architecture](./apps/docs/public/diagrams/architecture.svg)
 
 ## Packages
@@ -243,10 +243,14 @@ Requirements: Node 22 or later (CI tests 22, 24 and 26; vitest 5 needs 22.12 or 
 - [DATA.md](./DATA.md) types and database schema
 - [PHASES.md](./PHASES.md) roadmap
 - [AGENTS.md](./AGENTS.md) rules for AI coding agents
-- [CONTRIBUTING.md](./CONTRIBUTING.md) setup, checks and conventions
-- [SECURITY.md](./SECURITY.md) how to report a vulnerability
 - [LOGS.md](./LOGS.md) agent session log
+
+## Contributing and security
+
+- [CONTRIBUTING.md](./CONTRIBUTING.md): setup, checks and conventions. Please follow the [Code of Conduct](./CODE_OF_CONDUCT.md).
+- [SECURITY.md](./SECURITY.md): report vulnerabilities privately, never in a public issue.
+- [SUPPORT.md](./SUPPORT.md): where to ask questions and report bugs.
 
 ## License
 
-MIT
+[MIT](./LICENSE)

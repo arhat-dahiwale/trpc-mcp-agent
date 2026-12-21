@@ -72,7 +72,7 @@ export function Footer() {
         </div>
 
         <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-cream/10 pt-8">
-          <p className="text-sm text-cream/55">© 2026 trpc-mcp contributors. MIT License.</p>
+          <p className="text-sm text-cream/55">© 2026 arhat-dahiwale. MIT License.</p>
           <p className="font-mono text-xs text-cream/45">
             pre-alpha — the API may change before 0.1.0
           </p>

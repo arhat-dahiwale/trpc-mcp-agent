@@ -129,7 +129,7 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 - [x] Marketing landing page (apps/landing) — static Next.js export, cream/red/black theme, glassmorphism, Framer Motion, WebGL hero shader, 3D logo, favicon
 - [x] Docs site (quickstart, concepts, recipes, API reference) - apps/docs, static export; API and architecture pages render API.md / ARCHITECTURE.md
 - [x] OpenTelemetry + Prometheus + Grafana demo dashboards (compose profile `observability`, spanmetrics, provisioned dashboard)
-- [x] README diagrams (SVG + Mermaid). GIF: placeholder only, needs a human recording
+- [x] Diagrams: architecture SVG in the README and docs site, Mermaid sequence diagram in ARCHITECTURE.md. No GIF (needs a human recording; the README's placeholder comment was removed in run 4)
 
 ## Phase 9: Release
 - [ ] API review and freeze (review written: [`reports/run-1/API_REVIEW.md`](./reports/run-1/API_REVIEW.md) with a proposed freeze list; the freeze itself needs human approval)
@@ -169,7 +169,7 @@ Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md).
 - [x] 1c. `pnpm ci:linux --node 26` passed (Node 26.15.1, all six steps, 307 tests, 0 skipped), so CI and `ci:linux` now run 22, 24 and 26
 - [x] 2. Secret scan of the history and working tree (gitleaks 8.30.1 over all refs and the tree: no leaks); no tracked env files, build output or files over 5 MB
 - [x] 3. Repository hygiene: 10 unused dependency entries and 5 dead test aliases removed (knip, reviewed by hand); no file needed deleting (every knip "unused file" is spawned by a test or named in a doc)
-- [ ] 4. Repository files: LICENSE holder, SECURITY.md, CODE_OF_CONDUCT.md, SUPPORT.md, templates, CODEOWNERS, Dependabot, `.gitattributes`, `.editorconfig`, package metadata for provenance, README badge
+- [x] 4. Repository files: LICENSE holder, SECURITY.md, CODE_OF_CONDUCT.md, SUPPORT.md, templates, CODEOWNERS, Dependabot, `.gitattributes`, `.editorconfig`, package metadata for provenance, README badge
 - [ ] 5. Private vulnerability reporting enabled
 - [ ] 6. CI on every branch and on pull requests (services, smoke test); release workflow on `main` only, skipping cleanly without npm credentials
 - [ ] 7. Pushed `overnight/release-prep`, draft PR to `main`, CI green

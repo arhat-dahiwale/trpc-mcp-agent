@@ -2,7 +2,7 @@
 
 Thanks for helping. This repo is a pnpm + Turborepo monorepo: the published packages live in `packages/` (`core`, `mcp`, `ai-sdk`, `otel`, `tasks-bullmq`), the demo apps in `apps/`, and runnable examples in `examples/`. AI coding agents must also follow [AGENTS.md](./AGENTS.md).
 
-Report security problems privately, as described in [SECURITY.md](./SECURITY.md), not in a public issue.
+Report security problems privately, as described in [SECURITY.md](./SECURITY.md), not in a public issue. Everyone taking part follows the [Code of Conduct](./CODE_OF_CONDUCT.md); questions go through [SUPPORT.md](./SUPPORT.md).
 
 ## Setup
 

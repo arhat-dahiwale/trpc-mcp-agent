@@ -2,7 +2,28 @@
   "name": "@trpc-mcp/otel",
   "version": "0.1.0",
   "description": "OpenTelemetry tracing wrapper for @trpc-mcp/core tool registries (API only, BYO exporter).",
+  "keywords": [
+    "trpc",
+    "mcp",
+    "opentelemetry",
+    "otel",
+    "tracing",
+    "observability"
+  ],
   "license": "MIT",
+  "author": {
+    "name": "arhat-dahiwale",
+    "url": "https://github.com/arhat-dahiwale"
+  },
+  "homepage": "https://github.com/arhat-dahiwale/trpc-mcp-agent/tree/main/packages/otel#readme",
+  "bugs": {
+    "url": "https://github.com/arhat-dahiwale/trpc-mcp-agent/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arhat-dahiwale/trpc-mcp-agent.git",
+    "directory": "packages/otel"
+  },
   "type": "module",
   "sideEffects": false,
   "engines": {
@@ -32,6 +53,10 @@
     "lint": "eslint .",
     "test": "vitest run",
     "check:publish": "publint && attw --pack ."
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "dependencies": {
     "@trpc-mcp/core": "workspace:*"

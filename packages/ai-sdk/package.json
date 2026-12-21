@@ -2,7 +2,29 @@
   "name": "@trpc-mcp/ai-sdk",
   "version": "0.1.0",
   "description": "Vercel AI SDK toolset adapter for tRPC routers, backed by @trpc-mcp/core.",
+  "keywords": [
+    "trpc",
+    "ai",
+    "ai-sdk",
+    "vercel-ai-sdk",
+    "tools",
+    "agents",
+    "mcp"
+  ],
   "license": "MIT",
+  "author": {
+    "name": "arhat-dahiwale",
+    "url": "https://github.com/arhat-dahiwale"
+  },
+  "homepage": "https://github.com/arhat-dahiwale/trpc-mcp-agent/tree/main/packages/ai-sdk#readme",
+  "bugs": {
+    "url": "https://github.com/arhat-dahiwale/trpc-mcp-agent/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arhat-dahiwale/trpc-mcp-agent.git",
+    "directory": "packages/ai-sdk"
+  },
   "type": "module",
   "sideEffects": false,
   "engines": {
@@ -32,6 +54,10 @@
     "lint": "eslint .",
     "test": "vitest run",
     "check:publish": "publint && attw --pack ."
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "dependencies": {
     "@trpc-mcp/core": "workspace:*"
