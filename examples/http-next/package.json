@@ -18,7 +18,6 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "~2.6.0",
-    "@trpc-mcp/test-utils": "workspace:*",
     "@types/node": "24.10.1",
     "typescript": "5.9.3",
     "vitest": "5.1.0"

@@ -40,16 +40,15 @@
     "@modelcontextprotocol/server": "~2.6.0"
   },
   "devDependencies": {
-    "@trpc-mcp/core": "workspace:*",
+    "@modelcontextprotocol/client": "~2.6.0",
+    "@modelcontextprotocol/server": "~2.6.0",
+    "@trpc-mcp/test-utils": "workspace:*",
     "@trpc/server": "11.23.0",
     "@types/node": "24.10.1",
     "tsup": "9.0.0",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vitest": "5.1.0",
-    "zod": "4.6.7",
-    "@trpc-mcp/test-utils": "workspace:*",
-    "@modelcontextprotocol/client": "~2.6.0",
-    "@modelcontextprotocol/server": "~2.6.0"
+    "zod": "4.6.7"
   }
 }

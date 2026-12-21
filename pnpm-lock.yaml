@@ -199,9 +199,6 @@ importers:
       typescript-eslint:
         specifier: 8.72.1
         version: 8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
-      vitest:
-        specifier: 5.1.0
-        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.10.1)(vite@8.3.5(@types/node@24.10.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   apps/docs:
     dependencies:
@@ -471,9 +468,6 @@ importers:
       '@modelcontextprotocol/client':
         specifier: ~2.6.0
         version: 2.6.0
-      '@trpc-mcp/test-utils':
-        specifier: workspace:*
-        version: link:../../packages/test-utils
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
@@ -545,9 +539,6 @@ importers:
       '@modelcontextprotocol/client':
         specifier: ~2.6.0
         version: 2.6.0
-      '@trpc-mcp/test-utils':
-        specifier: workspace:*
-        version: link:../../packages/test-utils
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
@@ -582,9 +573,6 @@ importers:
       '@modelcontextprotocol/client':
         specifier: ~2.6.0
         version: 2.6.0
-      '@trpc-mcp/test-utils':
-        specifier: workspace:*
-        version: link:../../packages/test-utils
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
@@ -597,9 +585,6 @@ importers:
 
   examples/quickstart:
     dependencies:
-      '@trpc-mcp/ai-sdk':
-        specifier: workspace:*
-        version: link:../../packages/ai-sdk
       '@trpc-mcp/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -616,9 +601,6 @@ importers:
       '@modelcontextprotocol/client':
         specifier: ~2.6.0
         version: 2.6.0
-      '@trpc-mcp/test-utils':
-        specifier: workspace:*
-        version: link:../../packages/test-utils
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
@@ -644,9 +626,6 @@ importers:
         specifier: ^4.0.0
         version: 4.6.7
     devDependencies:
-      '@trpc-mcp/test-utils':
-        specifier: workspace:*
-        version: link:../../packages/test-utils
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1

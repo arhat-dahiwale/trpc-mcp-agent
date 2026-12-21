@@ -10,10 +10,6 @@ export default defineConfig({
         import.meta.dirname,
         "../../packages/tasks-bullmq/src/index.ts",
       ),
-      "@trpc-mcp/test-utils": resolve(
-        import.meta.dirname,
-        "../../packages/test-utils/src/index.ts",
-      ),
     },
   },
   test: {

@@ -12,15 +12,13 @@
   "dependencies": {
     "@trpc-mcp/core": "workspace:*",
     "@trpc-mcp/mcp": "workspace:*",
-    "@trpc-mcp/ai-sdk": "workspace:*",
     "@trpc/server": "11.23.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@trpc-mcp/test-utils": "workspace:*",
+    "@modelcontextprotocol/client": "~2.6.0",
     "@types/node": "24.10.1",
     "typescript": "5.9.3",
-    "vitest": "5.1.0",
-    "@modelcontextprotocol/client": "~2.6.0"
+    "vitest": "5.1.0"
   }
 }

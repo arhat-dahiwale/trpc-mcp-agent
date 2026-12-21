@@ -168,7 +168,7 @@ Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md).
 - [x] 1b. Freeze list covers the task-quota exports; `taskQuotaMessage` tagged `@experimental` (95 exports, each in exactly one list)
 - [x] 1c. `pnpm ci:linux --node 26` passed (Node 26.15.1, all six steps, 307 tests, 0 skipped), so CI and `ci:linux` now run 22, 24 and 26
 - [x] 2. Secret scan of the history and working tree (gitleaks 8.30.1 over all refs and the tree: no leaks); no tracked env files, build output or files over 5 MB
-- [ ] 3. Repository hygiene: unused files and dependencies removed (`git rm`, each with a reason)
+- [x] 3. Repository hygiene: 10 unused dependency entries and 5 dead test aliases removed (knip, reviewed by hand); no file needed deleting (every knip "unused file" is spawned by a test or named in a doc)
 - [ ] 4. Repository files: LICENSE holder, SECURITY.md, CODE_OF_CONDUCT.md, SUPPORT.md, templates, CODEOWNERS, Dependabot, `.gitattributes`, `.editorconfig`, package metadata for provenance, README badge
 - [ ] 5. Private vulnerability reporting enabled
 - [ ] 6. CI on every branch and on pull requests (services, smoke test); release workflow on `main` only, skipping cleanly without npm credentials

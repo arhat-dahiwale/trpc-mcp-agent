@@ -41,14 +41,13 @@
     "zod": "^3.25.0 || ^4.0.0"
   },
   "devDependencies": {
-    "@trpc-mcp/core": "workspace:*",
+    "@trpc-mcp/test-utils": "workspace:*",
     "@trpc/server": "11.23.0",
     "@types/node": "24.10.1",
     "ai": "7.0.161",
     "tsup": "9.0.0",
     "typescript": "5.9.3",
     "vitest": "5.1.0",
-    "zod": "4.6.7",
-    "@trpc-mcp/test-utils": "workspace:*"
+    "zod": "4.6.7"
   }
 }
