@@ -229,11 +229,11 @@ pnpm check:publish # publint + attw
 pnpm changeset    # record a release note
 pnpm dev          # demo backend + playground (needs Postgres and Redis, see examples/backend)
 pnpm test:e2e     # Playwright against a running demo stack
-pnpm ci:linux     # typecheck, lint, test, build, check:publish in node:22 and node:24 containers (Docker)
+pnpm ci:linux     # typecheck, lint, test, build, check:publish in node:22, node:24 and node:26 containers (Docker)
 pnpm smoke:tarballs # pack the 5 packages, install them in a clean temp project, run this README (needs Redis)
 ```
 
-Requirements: Node 22 or later (CI tests 22 and 24; vitest 5 needs 22.12 or later), pnpm 12 (see `packageManager`), Docker (only for the Redis and Postgres tests and `pnpm ci:linux`). Redis and Postgres tests read `REDIS_URL` and `DATABASE_URL` (defaults `redis://127.0.0.1:6399` and the demo Postgres on port 5439) and are reported as skipped when the service is unreachable.
+Requirements: Node 22 or later (CI tests 22, 24 and 26; vitest 5 needs 22.12 or later), pnpm 12 (see `packageManager`), Docker (only for the Redis and Postgres tests and `pnpm ci:linux`). Redis and Postgres tests read `REDIS_URL` and `DATABASE_URL` (defaults `redis://127.0.0.1:6399` and the demo Postgres on port 5439) and are reported as skipped when the service is unreachable.
 
 ## Docs
 

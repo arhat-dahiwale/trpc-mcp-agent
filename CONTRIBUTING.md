@@ -6,8 +6,8 @@ Report security problems privately, as described in [SECURITY.md](./SECURITY.md)
 
 ## Setup
 
-- Node 22.12 or later (the packages declare `>=22`; vitest 5 needs 22.12). CI tests 22 and 24.
-- pnpm 12 (the version in `packageManager`; `corepack enable` installs it). Use `pnpm`, never `npm` or `yarn`.
+- Node 22.12 or later (the packages declare `>=22`; vitest 5 needs 22.12). CI tests 22, 24 and 26.
+- pnpm 12, the version in `packageManager`. On Node 22 and 24, `corepack enable` installs it; Node 25 and later no longer ship corepack, so run `npm install -g pnpm@<that version>` instead. Use `pnpm`, never `npm` or `yarn`.
 - Docker, only for the Redis and Postgres tests and `pnpm ci:linux`.
 
 ```bash
@@ -31,7 +31,7 @@ Other hosts or ports: set `REDIS_URL` and `DATABASE_URL`.
 ```bash
 pnpm typecheck && pnpm lint && pnpm test   # required before every pull request
 pnpm build && pnpm check:publish           # when a published package changes (publint + attw)
-pnpm ci:linux                              # the same checks on Linux, Node 22 and 24, in Docker
+pnpm ci:linux                              # the same checks on Linux, Node 22, 24 and 26, in Docker
 pnpm smoke:tarballs                        # pack the packages and run the README in a clean project (needs Redis)
 pnpm test:e2e                              # Playwright against a running demo (pnpm dev)
 ```

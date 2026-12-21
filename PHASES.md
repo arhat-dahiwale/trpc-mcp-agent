@@ -9,7 +9,7 @@ Each phase has a goal, tasks, and exit criteria. Do not start a phase until the 
 - [x] ESLint, Prettier, Vitest base config
 - [x] tsup config template (ESM + CJS + dts)
 - [x] Changesets initialized
-- [x] GitHub Actions: lint, typecheck, test, build (Node 20/22 until run 3; now 22/24)
+- [x] GitHub Actions: lint, typecheck, test, build (Node 20/22 until run 3, 22/24 in run 3, 22/24/26 since run 4)
 - [x] `publint` and `attw` scripts
 
 **Exit:** `pnpm build && pnpm test` green locally and in CI.
@@ -166,7 +166,7 @@ Report: [`reports/run-3/OVERNIGHT.md`](./reports/run-3/OVERNIGHT.md).
 Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md).
 - [x] 1a. S16: the playground server sets `X-Forwarded-For` from the connection and drops the client's value; E2E test that a spoofed header no longer bypasses the sign-in rate limit
 - [x] 1b. Freeze list covers the task-quota exports; `taskQuotaMessage` tagged `@experimental` (95 exports, each in exactly one list)
-- [ ] 1c. `pnpm ci:linux --node 26`; Node 26 in CI only if it passes
+- [x] 1c. `pnpm ci:linux --node 26` passed (Node 26.15.1, all six steps, 307 tests, 0 skipped), so CI and `ci:linux` now run 22, 24 and 26
 - [ ] 2. Secret scan of the history and working tree; no tracked env files, build output or large files
 - [ ] 3. Repository hygiene: unused files and dependencies removed (`git rm`, each with a reason)
 - [ ] 4. Repository files: LICENSE holder, SECURITY.md, CODE_OF_CONDUCT.md, SUPPORT.md, templates, CODEOWNERS, Dependabot, `.gitattributes`, `.editorconfig`, package metadata for provenance, README badge

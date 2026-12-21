@@ -155,8 +155,8 @@ Express server
 - Validate with `publint` and `@arethetypeswrong/cli` in CI.
 - Changesets drive version PRs; publish job uses npm provenance.
 - Supported runtime: Node 22 or later (`engines: >=22` in every package; Node 20 was dropped in run 3, it is end-of-life since 2026-04-30).
-- CI matrix (GitHub Actions): Node 22/24 × Zod 3/4 tests, plus lint, typecheck, build and publish checks on Node 22.
-- Local gates: `pnpm peer-matrix` (zod 3, latest tRPC, ai and BullMQ), `pnpm ci:linux` (all checks on Linux, Node 22 and 24, real Redis and Postgres, in Docker), `pnpm smoke:tarballs` (the packed packages in a clean project, running the README).
+- CI matrix (GitHub Actions): Node 22/24/26 × Zod 3/4 tests, plus lint, typecheck, build and publish checks on Node 22.
+- Local gates: `pnpm peer-matrix` (zod 3, latest tRPC, ai and BullMQ), `pnpm ci:linux` (all checks on Linux, Node 22, 24 and 26, real Redis and Postgres, in Docker), `pnpm smoke:tarballs` (the packed packages in a clean project, running the README).
 
 ## 9. Testing strategy
 
