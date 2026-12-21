@@ -162,6 +162,19 @@ Report: [`reports/run-3/OVERNIGHT.md`](./reports/run-3/OVERNIGHT.md).
 - [x] 3. Node 22+ (engines `>=22` in the root and all 5 packages; CI and `ci:linux` run 22 and 24; docs, landing page, peer-matrix text)
 - [x] 4. PHASES.md, API.md and the docs site match the code (all 95 package exports documented; stale PHASES items and three garbled ✓ marks fixed; landing lists all 5 packages)
 
+## Release preparation (run 4)
+Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md).
+- [x] 1a. S16: the playground server sets `X-Forwarded-For` from the connection and drops the client's value; E2E test that a spoofed header no longer bypasses the sign-in rate limit
+- [ ] 1b. Freeze list covers the task-quota exports; `taskQuotaMessage` tagged `@experimental`
+- [ ] 1c. `pnpm ci:linux --node 26`; Node 26 in CI only if it passes
+- [ ] 2. Secret scan of the history and working tree; no tracked env files, build output or large files
+- [ ] 3. Repository hygiene: unused files and dependencies removed (`git rm`, each with a reason)
+- [ ] 4. Repository files: LICENSE holder, SECURITY.md, CODE_OF_CONDUCT.md, SUPPORT.md, templates, CODEOWNERS, Dependabot, `.gitattributes`, `.editorconfig`, package metadata for provenance, README badge
+- [ ] 5. Private vulnerability reporting enabled
+- [ ] 6. CI on every branch and on pull requests (services, smoke test); release workflow on `main` only, skipping cleanly without npm credentials
+- [ ] 7. Pushed `overnight/release-prep`, draft PR to `main`, CI green
+- [ ] 8. Final push with the report
+
 ## Backlog
 - tRPC subscriptions
 - MCP resources and prompts helpers

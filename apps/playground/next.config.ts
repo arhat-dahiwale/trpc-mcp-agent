@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 // The playground talks to the demo backend through same-origin rewrites, so
-// Better Auth session cookies work without CORS.
+// Better Auth session cookies work without CORS. Rewrites forward request
+// headers unchanged; server.ts sets X-Forwarded-For before they run.
 const backend = process.env.BACKEND_URL ?? "http://localhost:3001";
 
 // Rewrites are fixed at build time: set BACKEND_URL when building.

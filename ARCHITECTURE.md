@@ -129,10 +129,14 @@ sequenceDiagram
 ## 7. Playground and example backend architecture
 
 ```
-Browser (Next.js)
+Browser
   ├─ REST: /api/tools, /api/tools/:name/call, /api/stats/*
   ├─ useChat → /api/chat (streamText + toAiSdkTools)
   └─ Socket.IO ◄── progress / live call log
+              │ same origin
+Playground server (Next.js custom server, apps/playground/server.ts)
+  └─ rewrites /api/*, /mcp, /health, /socket.io/ to the backend; sets
+     X-Forwarded-For from the connection and drops the client's value
               │
 Express server
   ├─ /api/auth/* (Better Auth, orgs + roles)
@@ -164,7 +168,7 @@ Express server
 | Integration | Vitest | Example router with middleware and auth contexts |
 | Security | Vitest (`security.test.ts` in core, mcp, tasks-bullmq) | Negative tests: hidden tools, foreign and expired tasks, error leaks, oversized principals, tampered headers |
 | Packaging | `pnpm smoke:tarballs` | The packed tarballs in a clean project, running the README |
-| E2E | Playwright | Playground flows, role-based visibility |
+| E2E | Playwright | Playground flows, role-based visibility, sign-in rate limit with a spoofed `X-Forwarded-For` |
 
 ## 10. Key decisions (ADR summary)
 

@@ -41,9 +41,12 @@ export const auth = betterAuth({
   // Rate limiting stays on (Better Auth enables it in production). The demo
   // switches roles with one click, so sign-in allows more than the default.
   rateLimit: { customRules: { "/sign-in/email": { window: 60, max: 30 } } },
-  // Behind the playground proxy (Next rewrites set x-forwarded-for). In the
-  // compose stack the backend is reachable only through that proxy; if you
-  // expose the backend directly, configure trustedProxies instead.
+  // Behind the playground: its server (apps/playground/server.ts) sets
+  // x-forwarded-for to the address of the connection and drops any value the
+  // client sent; Next's rewrites pass headers through unchanged. In the
+  // compose stack the backend is reachable only through the playground. If
+  // you expose the backend directly or put another proxy in front, configure
+  // trustedProxies instead, or clients can choose their own address.
   advanced: { ipAddress: { ipAddressHeaders: ["x-forwarded-for"] } },
   plugins: [
     organization({

@@ -1,6 +1,6 @@
 # Demo stack image (never published). One workspace install, two targets:
 #   backend    -> examples/backend (API, MCP, Socket.IO; also the worker and migrate jobs)
-#   playground -> apps/playground (Next.js; proxies /api, /mcp, /socket.io to the backend)
+#   playground -> apps/playground (Next.js custom server; proxies /api, /mcp, /socket.io to the backend)
 
 FROM node:22-bookworm-slim AS workspace
 ENV CI=true PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1
