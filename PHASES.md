@@ -170,7 +170,7 @@ Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md).
 - [x] 2. Secret scan of the history and working tree (gitleaks 8.30.1 over all refs and the tree: no leaks); no tracked env files, build output or files over 5 MB
 - [x] 3. Repository hygiene: 10 unused dependency entries and 5 dead test aliases removed (knip, reviewed by hand); no file needed deleting (every knip "unused file" is spawned by a test or named in a doc)
 - [x] 4. Repository files: LICENSE holder, SECURITY.md, CODE_OF_CONDUCT.md, SUPPORT.md, templates, CODEOWNERS, Dependabot, `.gitattributes`, `.editorconfig`, package metadata for provenance, README badge
-- [ ] 5. Private vulnerability reporting enabled
+- [x] 5. Private vulnerability reporting enabled (`PUT .../private-vulnerability-reporting` 204; `GET` returns `{"enabled":true}`)
 - [ ] 6. CI on every branch and on pull requests (services, smoke test); release workflow on `main` only, skipping cleanly without npm credentials
 - [ ] 7. Pushed `overnight/release-prep`, draft PR to `main`, CI green
 - [ ] 8. Final push with the report
