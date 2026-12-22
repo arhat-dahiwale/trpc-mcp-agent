@@ -172,8 +172,8 @@ Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md).
 - [x] 4. Repository files: LICENSE holder, SECURITY.md, CODE_OF_CONDUCT.md, SUPPORT.md, templates, CODEOWNERS, Dependabot, `.gitattributes`, `.editorconfig`, package metadata for provenance, README badge
 - [x] 5. Private vulnerability reporting enabled (`PUT .../private-vulnerability-reporting` 204; `GET` returns `{"enabled":true}`)
 - [x] 6. CI on every branch and on pull requests (Redis and Postgres services, smoke test, Node 22/24/26, Zod 3 tests); release workflow on `main` only, skipping cleanly without npm credentials; actions pinned to commit SHAs
-- [ ] 7. Pushed `overnight/release-prep`, draft PR to `main`, CI green
-- [ ] 8. Final push with the report
+- [x] 7. Pushed `overnight/release-prep`, draft PR [#2](https://github.com/arhat-dahiwale/trpc-mcp-agent/pull/2) to `main`, CI green after one fix cycle (zod 3 job excluded the demo backend, whose Better Auth needs zod 4)
+- [x] 8. Final push with the report
 
 ## Backlog
 - tRPC subscriptions
