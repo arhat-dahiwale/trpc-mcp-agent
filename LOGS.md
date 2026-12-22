@@ -696,7 +696,7 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 **Status:** completed. Nothing pushed, merged, tagged or published. No background processes left.
 
 ---
-## Session 17: 2026-12-20 | Kiro (unattended run) | run-4 release preparation
+## Session 17: 2026-12-22 | Kiro (unattended run) | run-4 release preparation
 **Goal:** Fix S16, the freeze list and Node 26; scan for secrets; clean the repository; add the repository files and package metadata a release needs; enable private vulnerability reporting; CI on every branch; push `overnight/release-prep`, open a draft PR and get CI green. Branch `overnight/release-prep` from `overnight/final` (581a5a3). Report: `reports/run-4/OVERNIGHT.md`.
 **Context read:** AGENTS.md, PHASES.md, LOGS.md (Sessions 15-16), `reports/run-3/OVERNIGHT.md`, `reports/run-1/API_REVIEW.md`, `reports/run-2/SECURITY_REVIEW.md`, and per task the files listed below.
 **Work done:**
@@ -722,6 +722,7 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 - @playwright/test 1.66.0: `APIRequestContext.post(url, { headers, data })` (objects are sent as JSON), `APIResponse.status()` and `headers()` (lower-case names), `test.setTimeout`, `test.skip(condition, description)`.
 **Verification so far:**
 - 1a: playground unit tests 8/8, typecheck and lint clean. Local probe with an echo backend: production and dev server both forward `x-forwarded-for: ::ffff:127.0.0.1` whatever the client sends, and drop `Forwarded`/`X-Real-IP`. `docker compose up --build -d` (305 s), Playwright 6/6 (1.4 min; the new test waits out the 60 s window). Negative check: the same image started with plain `next start` (the old proxy) on :3000, the new test fails with "the limit holds without the header, so the spoofed header bypassed it". Stack torn down, volumes kept.
+- FINISH, local, before the push (on 418d191; `CI=true`; Redis on 6399 and Postgres on 5439): `turbo run <task> --force --continue` typecheck 21/21, lint 16/16 and prettier clean, test 19/19 (307 passed, 0 failed, 0 skipped; type tests: no errors), build 8/8, check:publish 13/13 (publint "All good!" and attw "No problems found" for all five), 0 cached each. `pnpm ci:linux` (now 22, 24, 26 by default; 535 s): all six steps pass on node:22 22.24.0, node:24 24.24.0 and node:26 26.15.1, 307 passed and 0 skipped on each; CI containers and network removed. `pnpm smoke:tarballs` 14/14 (resolved @trpc/server 11.37.2, ai 7.1.15, bullmq 6.9.0, ioredis 5.11.1, zod 4.6.7, MCP SDK 2.6.0). `docker compose up --build -d` (233 s), Playwright 6 passed, 0 failed, 0 skipped (1.3 min); the five sessions it created recorded `172.26.0.1` (the Docker gateway, the real peer) as their IP, and the backend no longer logs the shared-bucket warning. Stack torn down, volumes kept. `pnpm size`: core 6.60 KB min+gzip.
 **Unattended decisions:**
 - Git identity: the repo-local `user.name` is `Agent` (set for automated commits); the global `user.name` and the GitHub account are both `arhat-dahiwale`. Commits keep the repo's configured identity.
 - GitHub access: `gh` is not installed, so the official GitHub CLI 2.108.0 zip was downloaded to the temp directory (SHA-256 checked against the release's checksums file) and run with the token Git Credential Manager already holds, passed in the process environment only (a temp helper script; never printed or written to a file).

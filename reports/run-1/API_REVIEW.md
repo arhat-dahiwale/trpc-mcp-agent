@@ -1,6 +1,6 @@
 # API review (Phase 9, pre-freeze)
 
-Written during the unattended run on 2026-12-19. Updated in run 2 (hardening, 2026-12-19): findings 1 to 4, 6 and 7 are fixed, finding 9 is deferred, and the freeze list below is rewritten to match the exports after those fixes. Updated in run 4 (release preparation, 2026-12-20): the task-quota exports from run 3 joined the experimental list. Nothing here is frozen yet: a human must approve the freeze list. Sizes come from `node scripts/bundle-size.mjs` (built ESM, minified, peers external).
+Written during the unattended run on 2026-12-19. Updated in run 2 (hardening, 2026-12-19): findings 1 to 4, 6 and 7 are fixed, finding 9 is deferred, and the freeze list below is rewritten to match the exports after those fixes. Updated in run 4 (release preparation, 2026-12-22): the task-quota exports from run 3 joined the experimental list. Nothing here is frozen yet: a human must approve the freeze list. Sizes come from `node scripts/bundle-size.mjs` (built ESM, minified, peers external).
 
 ## Proposed freeze list (stable for 1.0)
 
