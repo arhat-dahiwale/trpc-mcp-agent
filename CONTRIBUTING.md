@@ -38,7 +38,7 @@ pnpm test:e2e                              # Playwright against a running demo (
 
 If a check fails and you cannot fix it, say so in the pull request.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the same checks, plus `pnpm smoke:tarballs` and the tests under Zod 3, on Node 22, 24 and 26 for every push and pull request. Releases happen only from `main`, through `.github/workflows/release.yml` and Changesets (see [.changeset/README.md](./.changeset/README.md)).
+GitHub Actions (`.github/workflows/ci.yml`) runs the same checks, plus `pnpm smoke:tarballs` and `pnpm test:zod3` (every package's tests under Zod 3, except the demo backend's: Better Auth needs Zod 4), on Node 22, 24 and 26 for every push and pull request. Releases happen only from `main`, through `.github/workflows/release.yml` and Changesets (see [.changeset/README.md](./.changeset/README.md)).
 
 ## Conventions
 

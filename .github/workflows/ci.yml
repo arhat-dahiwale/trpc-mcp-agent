@@ -87,9 +87,10 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Overrides zod to ^3.25.0 and reinstalls; the checks job covers zod 4 (the default).
-      - run: node scripts/use-zod.mjs 3
-      - run: pnpm test
+      # Overrides zod to ^3.25.0, reinstalls and runs every package's tests except the demo
+      # backend's: Better Auth needs zod 4 (under zod 3 it fails at import with
+      # "sessionSchema.loose is not a function"). The checks job covers zod 4, the default.
+      - run: pnpm test:zod3
       - name: Restore lockfile state
         if: always()
         run: git checkout -- pnpm-workspace.yaml pnpm-lock.yaml || true

@@ -15,7 +15,7 @@
     "lint": "turbo run lint && prettier --check .",
     "format": "prettier --write .",
     "test": "turbo run test",
-    "test:zod3": "node scripts/use-zod.mjs 3 && turbo run test",
+    "test:zod3": "node scripts/use-zod.mjs 3 && turbo run test --filter=!@trpc-mcp/examples-backend",
     "test:zod4": "node scripts/use-zod.mjs 4 && turbo run test",
     "check:publish": "turbo run check:publish",
     "changeset": "changeset",
