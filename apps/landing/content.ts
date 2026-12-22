@@ -13,7 +13,13 @@ export const HERO_HEADLINE = "Expose your tRPC router as an MCP server and AI SD
 export const HERO_TAGLINE =
   "Write your API once with tRPC and Zod. Claude, Cursor, or any agent calls it safely — your middleware, auth, and validation run unchanged.";
 
-export const INSTALL_COMMAND = "pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/sdk";
+// Both README install lines: tRPC and Zod are peers, and the Inspector command needs tsx.
+export const INSTALL_COMMAND =
+  "pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/server @trpc/server zod\npnpm add -D tsx";
+
+// Copied from the README quickstart, like the snippets (content.test.ts checks it).
+export const REQUIREMENTS =
+  'Requires Node 22 or later. The snippets are ES modules (top-level `await`): set `"type": "module"` in your `package.json`.';
 
 export const ROUTER_SNIPPET = `// router.ts
 import { initTRPC } from "@trpc/server";
@@ -100,6 +106,10 @@ export const PACKAGES: readonly Pkg[] = [
   {
     name: "@trpc-mcp/otel",
     purpose: "OpenTelemetry spans for tool calls (API only)",
+  },
+  {
+    name: "@trpc-mcp/tasks-bullmq",
+    purpose: "Restart-safe durable tasks: Redis task store + BullMQ executor",
   },
 ] as const;
 

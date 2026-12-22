@@ -1,0 +1,82 @@
+{
+  "uid": "trpc-mcp-tool-calls",
+  "title": "trpc-mcp tool calls",
+  "tags": ["trpc-mcp"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Calls per second by tool",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (trpc_mcp_tool_name) (rate(trpcmcp_calls_total{span_name=\"trpc-mcp.tool.call\"}[1m]))",
+          "legendFormat": "{{trpc_mcp_tool_name}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Results (ok / error / denied)",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (trpc_mcp_result) (rate(trpcmcp_calls_total{span_name=\"trpc-mcp.tool.call\"}[1m]))",
+          "legendFormat": "{{trpc_mcp_result}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "p95 latency by tool (ms)",
+      "gridPos": { "x": 0, "y": 9, "w": 12, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, trpc_mcp_tool_name) (rate(trpcmcp_duration_milliseconds_bucket{span_name=\"trpc-mcp.tool.call\"}[5m])))",
+          "legendFormat": "{{trpc_mcp_tool_name}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Error rate (5m)",
+      "gridPos": { "x": 12, "y": 9, "w": 6, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(rate(trpcmcp_calls_total{span_name=\"trpc-mcp.tool.call\",trpc_mcp_result!=\"ok\"}[5m])) or vector(0)) / clamp_min(sum(rate(trpcmcp_calls_total{span_name=\"trpc-mcp.tool.call\"}[5m])), 1e-9)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Calls by transport (total)",
+      "gridPos": { "x": 18, "y": 9, "w": 6, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (trpc_mcp_transport) (trpcmcp_calls_total{span_name=\"trpc-mcp.tool.call\"})",
+          "legendFormat": "{{trpc_mcp_transport}}"
+        }
+      ]
+    }
+  ]
+}

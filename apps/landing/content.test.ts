@@ -8,6 +8,7 @@ import {
   INSTALL_COMMAND,
   MCP_SERVER_SNIPPET,
   PACKAGES,
+  REQUIREMENTS,
   ROUTER_SNIPPET,
 } from "./content";
 
@@ -25,15 +26,18 @@ describe("landing content", () => {
     }
   });
 
-  it("lists exactly the four published packages, matching the README", () => {
+  it("lists exactly the five published packages, matching the README", () => {
     expect(PACKAGES.map((p) => p.name)).toEqual([
       "@trpc-mcp/core",
       "@trpc-mcp/mcp",
       "@trpc-mcp/ai-sdk",
       "@trpc-mcp/otel",
+      "@trpc-mcp/tasks-bullmq",
     ]);
+    // Same name and purpose as the README's packages table (inline-code ticks aside).
+    const plain = readme.replaceAll("`", "");
     for (const pkg of PACKAGES) {
-      expect(readme).toContain(pkg.name);
+      expect(plain).toContain(`| ${pkg.name} | ${pkg.purpose} |`);
     }
   });
 
@@ -42,6 +46,15 @@ describe("landing content", () => {
     expect(readme).toContain(MCP_SERVER_SNIPPET);
     expect(readme).toContain(INSPECTOR_COMMAND);
     expect(readme).toContain(INSTALL_COMMAND);
+    expect(readme).toContain(REQUIREMENTS);
+  });
+
+  it("states the same Node requirement as the published packages' engines", () => {
+    const engines = JSON.parse(sourceOf("../../packages/core/package.json")) as {
+      engines: { node: string };
+    };
+    expect(engines.engines.node).toBe(">=22");
+    expect(REQUIREMENTS).toContain("Node 22 or later");
   });
 
   it("hero copy matches the README positioning", () => {

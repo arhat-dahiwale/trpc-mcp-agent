@@ -1,5 +1,7 @@
 # trpc-agent
 
+[![CI](https://github.com/arhat-dahiwale/trpc-mcp-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/arhat-dahiwale/trpc-mcp-agent/actions/workflows/ci.yml)
+
 Expose your existing tRPC router as an **MCP server** and a **Vercel AI SDK toolset**, with one line of setup.
 
 Write your API once with tRPC and Zod. Let Claude, Cursor, or any agent call it safely. Your middleware, auth, and validation run unchanged.
@@ -15,8 +17,11 @@ Write your API once with tRPC and Zod. Let Claude, Cursor, or any agent call it 
 ## Quickstart
 
 ```bash
-pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/sdk
+pnpm add @trpc-mcp/core @trpc-mcp/mcp @modelcontextprotocol/server @trpc/server zod
+pnpm add -D tsx
 ```
+
+Requires Node 22 or later. The snippets are ES modules (top-level `await`): set `"type": "module"` in your `package.json`.
 
 ```ts
 // router.ts
@@ -87,8 +92,11 @@ const handler = createHttpHandler({
   router: appRouter,
   name: "my-app",
   version: "1.0.0",
+  // Required: "custom" = createContext below authenticates; "none" = deliberately open.
+  auth: "custom",
   createContext: async (info) => {
-    // info.transport === "http" -> info.request is the Web Standard Request
+    if (info.transport !== "http") return { userId: null };
+    // info.request is the Web Standard Request being served.
     const token = info.request.headers.get("authorization") ?? "";
     return { userId: token === "Bearer ok" ? "u1" : null };
   },
@@ -98,13 +106,79 @@ const handler = createHttpHandler({
 
 ### Vercel AI SDK
 
+```bash
+pnpm add @trpc-mcp/ai-sdk ai
+```
+
 ```ts
 import { toAiSdkTools } from "@trpc-mcp/ai-sdk";
 import { streamText } from "ai";
 
+// Build the toolset per request: every call runs as the context it was built with.
 const tools = await toAiSdkTools({ router: appRouter, createContext: () => ({ userId }) });
 const result = streamText({ model, tools, prompt: "Find my notes about pricing" });
 ```
+
+Never share one toolset across users. To build the context on every tool call instead (for example, to re-check a session), pass `createCallContext`; the tool list still comes from the toolset's context.
+
+## Durable tasks
+
+Mark a slow procedure as a task. Clients that support the MCP Tasks extension (`io.modelcontextprotocol/tasks`, spec 2026-07-28) get a task id at once, can disconnect, and poll later, even after a restart. Other clients still wait for the result.
+
+Experimental: the durable-task APIs (and all of `@trpc-mcp/tasks-bullmq`) follow the MCP SDK's Tasks extension, which is experimental in SDK 2.6.0, and may change in a minor release.
+
+```ts
+generate: t.procedure
+  .meta({ mcp: { expose: true, description: "Generate a report", task: "optional" } })
+  .input(z.object({ from: z.string(), to: z.string() }))
+  .mutation(async ({ input, ctx }) => { /* ctx.mcp.progress(...) */ }),
+```
+
+```bash
+pnpm add @trpc-mcp/tasks-bullmq bullmq ioredis
+```
+
+```ts
+import IORedis from "ioredis";
+import { RedisTaskStore, BullMqTaskExecutor } from "@trpc-mcp/tasks-bullmq";
+import { createTaskRunner, createToolRegistry, startTaskReconciler } from "@trpc-mcp/core";
+import { createHttpHandler } from "@trpc-mcp/mcp";
+
+// BullMQ workers need maxRetriesPerRequest: null on the connection.
+const redis = new IORedis(process.env.REDIS_URL!, { maxRetriesPerRequest: null });
+const store = new RedisTaskStore({ redis });
+const executor = new BullMqTaskExecutor({ connection: redis });
+
+// MCP server: store the task with the caller's identity (never a token).
+createHttpHandler({ router, name, version, createContext, auth: "custom",
+  tasks: { store, executor, principal: (ctx) => (ctx.user ? { id: ctx.user.id } : undefined) } });
+startTaskReconciler({ store, executor });
+
+// Worker: rebuild a context from that identity; middleware runs again. Give the worker's
+// registry the same options as the server's (policy included) so policy runs again too.
+await executor.start(createTaskRunner({ store, registry: createToolRegistry({ router, createContext }),
+  createTaskContext: (principal) => loadUserContext(principal.id) }));
+```
+
+- `task: "required"` refuses clients without the extension (`-32021`) instead of holding a request open.
+- A task belongs to the caller who created it; anyone else gets the same answer as for an unknown id.
+- A caller may own at most 10 working tasks at a time (`maxActiveTasksPerPrincipal` on the store); the next call gets a `TOO_MANY_REQUESTS` tool error and nothing is stored.
+- Tool errors are results (`completed` + `isError`); a worker that dies mid-task leaves the task `failed` ("Task interrupted") and it is never re-run.
+- `InMemoryTaskStore` and `InProcessTaskExecutor` from core work for tests and local use (not restart-safe).
+- See [`examples/bullmq-jobs`](./examples/bullmq-jobs) and DURABLE_TASKS.md.
+
+## Demo
+
+```bash
+docker compose up --build                          # http://localhost:3000
+docker compose --profile observability up --build  # + Grafana on http://localhost:3300
+```
+
+Sign in as one of four demo roles (owner, admin, member, viewer) and watch the visible tools change. Run `reports_generate` as a durable task, chat with the tools, and connect any MCP client to `http://localhost:3000/mcp` with the session token from the MCP tab. Demo data only: the seeded users share a published password.
+
+The chat uses a scripted model by default (no key, no network). Set `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` in your shell before `docker compose up` to chat with a real model instead (`CHAT_MODEL` picks the model id). Keep that stack local: anyone who can sign in, and the demo password is published, spends your key.
+
+![Architecture](./apps/docs/public/diagrams/architecture.svg)
 
 ## Packages
 
@@ -114,6 +188,7 @@ const result = streamText({ model, tools, prompt: "Find my notes about pricing" 
 | `@trpc-mcp/mcp` | MCP server adapter (stdio + Streamable HTTP) |
 | `@trpc-mcp/ai-sdk` | Vercel AI SDK `tool()` adapter |
 | `@trpc-mcp/otel` | OpenTelemetry spans for tool calls (API only) |
+| `@trpc-mcp/tasks-bullmq` | Restart-safe durable tasks: Redis task store + BullMQ executor |
 
 ## Key design choices
 
@@ -122,26 +197,43 @@ const result = streamText({ model, tools, prompt: "Find my notes about pricing" 
 3. **Zero runtime deps in core.** tRPC, Zod, MCP SDK, and `ai` are peer dependencies.
 4. **BYO observability.** We depend on `@opentelemetry/api` only.
 
+## Known limitations
+
+Open findings from the [security review](./reports/run-2/SECURITY_REVIEW.md) (S-numbers) and other limits:
+
+- **No global task cap (S6, remainder).** The quota bounds working tasks per caller, so the total still grows with the number of callers, and `RedisTaskStore.reconcile` visits every working task once per pass (in short batches). If callers are untrusted, rate-limit task tools in middleware: a `TRPCError` with code `TOO_MANY_REQUESTS` reaches the agent as a retryable error.
+- **Timing (S12).** A tool hidden by policy answers `NOT_FOUND` after the policy has run, an unknown tool at once; a foreign task id costs one Redis read more than an unknown one. This leaks existence through timing only; task ids are random UUIDs.
+- **Request size.** HTTP request bodies are capped at the MCP SDK's default of 4 MiB; `createHttpHandler` does not expose the SDK's `maxRequestBodySize`. Set a lower limit at your proxy.
+- **Stateless HTTP.** There are no sessions: `GET` and `DELETE` answer 405, there are no server-initiated streams, and a 2025-era client's `notifications/cancelled` does not reach a running call (2026-07-28 clients cancel by closing the request).
+- **Redis.** `RedisTaskStore` needs a single Redis instance with persistence (AOF or RDB). Redis Cluster is not supported: the scripts touch keys they do not declare.
+- **Durable tasks are experimental**, like the SDK's Tasks extension they build on. There is no `input_required`, progress reaches the client only as `statusMessage`, and results are kept for the store's `retentionMs` even past `tasks.ttlMs`.
+- **AI SDK tool list.** `toAiSdkTools` lists the tools visible to the context it was built with, even when `createCallContext` builds a context for each call.
+- **Demo only.** The live call log shows every member of an organization the tool names of all its calls, including tools their own role cannot see (S13). The demo apps use Next.js 16.1.1, which has published advisories, fixed in 16.4.5 (S15); the published packages do not depend on Next. The demo's sign-in rate limit counts per address, and the playground server takes the address from its own connection, so behind another reverse proxy all clients would share that proxy's limit. The seeded users share a published password.
+
 ## Repo layout
 
 ```
-packages/   published libraries
-apps/       playground (Next.js) and docs
-examples/   Express + Drizzle + BullMQ sample backend
+packages/   published libraries (core, mcp, ai-sdk, otel, tasks-bullmq) and test-utils
+apps/       landing page, playground (Next.js demo UI), docs site
+examples/   runnable examples: quickstart, stdio-demo, http-hono, http-express,
+            http-next, bullmq-jobs, backend (Express + Drizzle + Better Auth demo)
 ```
 
 ## Development
 
 ```bash
 pnpm install
-pnpm dev          # playground + example backend
 pnpm test         # vitest (unit + type tests)
-pnpm test:e2e     # playwright
 pnpm build        # tsup for all packages
+pnpm check:publish # publint + attw
 pnpm changeset    # record a release note
+pnpm dev          # demo backend + playground (needs Postgres and Redis, see examples/backend)
+pnpm test:e2e     # Playwright against a running demo stack
+pnpm ci:linux     # typecheck, lint, test, build, check:publish in node:22, node:24 and node:26 containers (Docker)
+pnpm smoke:tarballs # pack the 5 packages, install them in a clean temp project, run this README (needs Redis)
 ```
 
-Requirements: Node 20+, pnpm 9+, Docker (for the example backend).
+Requirements: Node 22 or later (CI tests 22, 24 and 26; vitest 5 needs 22.12 or later), pnpm 12 (see `packageManager`), Docker (only for the Redis and Postgres tests and `pnpm ci:linux`). Redis and Postgres tests read `REDIS_URL` and `DATABASE_URL` (defaults `redis://127.0.0.1:6399` and the demo Postgres on port 5439) and are reported as skipped when the service is unreachable.
 
 ## Docs
 
@@ -153,6 +245,12 @@ Requirements: Node 20+, pnpm 9+, Docker (for the example backend).
 - [AGENTS.md](./AGENTS.md) rules for AI coding agents
 - [LOGS.md](./LOGS.md) agent session log
 
+## Contributing and security
+
+- [CONTRIBUTING.md](./CONTRIBUTING.md): setup, checks and conventions. Please follow the [Code of Conduct](./CODE_OF_CONDUCT.md).
+- [SECURITY.md](./SECURITY.md): report vulnerabilities privately, never in a public issue.
+- [SUPPORT.md](./SUPPORT.md): where to ask questions and report bugs.
+
 ## License
 
-MIT
+[MIT](./LICENSE)

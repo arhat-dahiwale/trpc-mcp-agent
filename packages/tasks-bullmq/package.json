@@ -1,0 +1,82 @@
+{
+  "name": "@trpc-mcp/tasks-bullmq",
+  "version": "0.0.0",
+  "description": "Durable task store (Redis) and executor (BullMQ) for @trpc-mcp/core: tasks survive server and worker restarts.",
+  "keywords": [
+    "trpc",
+    "mcp",
+    "durable-tasks",
+    "bullmq",
+    "redis",
+    "queue",
+    "background-jobs"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "arhat-dahiwale",
+    "url": "https://github.com/arhat-dahiwale"
+  },
+  "homepage": "https://github.com/arhat-dahiwale/trpc-mcp-agent/tree/main/packages/tasks-bullmq#readme",
+  "bugs": {
+    "url": "https://github.com/arhat-dahiwale/trpc-mcp-agent/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arhat-dahiwale/trpc-mcp-agent.git",
+    "directory": "packages/tasks-bullmq"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check:publish": "publint && attw --pack ."
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@trpc-mcp/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "bullmq": "^6.0.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "~2.6.0",
+    "@modelcontextprotocol/server": "~2.6.0",
+    "@trpc-mcp/mcp": "workspace:*",
+    "@trpc/server": "11.23.0",
+    "@types/node": "24.10.1",
+    "bullmq": "6.5.4",
+    "ioredis": "6.0.0",
+    "tsup": "9.0.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0",
+    "zod": "4.6.7"
+  }
+}

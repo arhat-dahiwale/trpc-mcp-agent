@@ -9,7 +9,7 @@ Each phase has a goal, tasks, and exit criteria. Do not start a phase until the 
 - [x] ESLint, Prettier, Vitest base config
 - [x] tsup config template (ESM + CJS + dts)
 - [x] Changesets initialized
-- [x] GitHub Actions: lint, typecheck, test, build on Node 20/22
+- [x] GitHub Actions: lint, typecheck, test, build (Node 20/22 until run 3, 22/24 in run 3, 22/24/26 since run 4)
 - [x] `publint` and `attw` scripts
 
 **Exit:** `pnpm build && pnpm test` green locally and in CI.
@@ -20,8 +20,8 @@ Each phase has a goal, tasks, and exit criteria. Do not start a phase until the 
 - [x] Zod v3/v4 to JSON Schema adapter
 - [x] `McpMeta` type and `.meta()` integration
 - [x] Naming strategy (`user.get` to `user_get`), collision detection
-- [x] `createToolRegistry()`: list, get, filter
-- [x] `invokeTool()` via `createCaller`
+- [x] `createToolRegistry()`: `definitions`, `list`, include/exclude filters (there is no `get`; the policy-aware `resolve` was added in T2)
+- [x] Invocation via `createCaller` (`registry.call`; there is no separate `invokeTool`)
 - [x] Error mapping (TRPCError to safe tool error)
 - [x] Unit tests + snapshot tests of JSON Schemas
 
@@ -41,7 +41,7 @@ Each phase has a goal, tasks, and exit criteria. Do not start a phase until the 
 ## Phase 3: AI SDK adapter
 **Goal:** Same router as AI SDK tools.
 - [x] `toAiSdkTools()` returning a `ToolSet`
-- [x] Per-call context creation
+- [x] Context creation: once per `toAiSdkTools()` call (or a fixed `context` option), shared by that toolset's tool calls. Per-request context means building the toolset per request; since run 2, `createCallContext` builds one per tool call.
 - [x] Tests with a mock model in `generateText`
 
 **Exit:** `streamText` calls a tool and gets a typed result. ✓ (9 tests incl. a real `generateText` tool loop with `MockLanguageModelV4`; streamText shares the same tool/execute path)
@@ -50,7 +50,7 @@ Each phase has a goal, tasks, and exit criteria. Do not start a phase until the 
 **Goal:** Production-shaped features.
 - [x] Registry-level `policy(ctx, toolInfo)` filtering for list and call (built in Phase 1; HTTP/AI SDK adapters apply it)
 - [x] Streamable HTTP handler (`(Request) => Promise<Response>`) with per-request context
-- [x] Express, Hono, and Next.js route examples (Hono + Express tested; Next type-checked)
+- [x] Express, Hono, and Next.js route examples (all three tested with a 2026-07-28 client since run 2)
 - [x] `@trpc-mcp/otel` spans and attributes
 - [x] Security tests: hidden tools cannot be called, errors do not leak
 
@@ -75,36 +75,109 @@ Each phase has a goal, tasks, and exit criteria. Do not start a phase until the 
 
 **Exit:** Typos in tool names fail at compile time. ✓ (callTool rejects unknown/hidden names and wrong inputs at compile time; README quickstart compiled and executed as examples/quickstart)
 
+## Phase T0-T4: Durable tasks
+See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo shows durable tasks. Protocol: MCP Tasks extension `io.modelcontextprotocol/tasks` (spec 2026-07-28).
+
+### T0: Audit and design
+- [x] Run all checks, audit Phases 0-6 against code, read the spec, check SDK support ([`reports/run-0/T0_REPORT.md`](./reports/run-0/T0_REPORT.md))
+- [x] Design approved (decisions D1-D8, 2026-12-17)
+
+**Exit:** spec read, SDK support confirmed, docs checked against code, design approved. ✓
+
+### T1: SDK v2 migration
+- [x] Docs commit: T0-T4 in PHASES.md, DURABLE_TASKS.md corrected, T0 doc fixes
+- [x] Test commit: Redis tests report skipped when Redis is down; http-express test in `pnpm test`
+- [x] T1a: swap to `@modelcontextprotocol/server` 2.x (+ `client` dev dependency), update packages, examples, docs
+- [x] T1b: serve 2026-07-28 via `createMcpHandler` and `serveStdio`; tests for both eras over HTTP and stdio, including cancellation
+- [x] Changeset
+- [ ] Demand check (D7, human)
+
+**Exit:** all existing tests pass on 2.x; both protocol eras tested over HTTP and stdio including cancellation; tool and error results unchanged.
+
+### T2: Tasks in memory
+- [x] Re-check SDK Tasks support (D1)
+- [x] `TaskStore`, `TaskExecutor`, runner, in-memory store, in-process executor, `registry.resolve`
+- [x] `meta.mcp.task: "optional" | "required"`, protocol handlers
+- [x] Answer open design problems A and B
+
+**Exit:** contract tests cover create, poll, complete, fail, cancel (queued, running query, running mutation), expiry, wrong-principal access, `-32021`, and a client without the extension. ✓ (core `tasks.test.ts` 27, mcp `tasks.test.ts` 17 over HTTP both eras + stdio)
+
+### T3: Redis and BullMQ
+- [x] `@trpc-mcp/tasks-bullmq` (Redis store with Lua scripts, BullMQ executor, restart test)
+
+**Exit:** after killing and restarting server and worker: queued task completes with the same ID; running query is not retried; interrupted mutation settles `failed`. ✓ (`restart.test.ts`: SIGKILL server + worker, Redis container restarted with AOF, same ids; query and mutation `failed` "Task interrupted", run counters stay at 1)
+
+### T4: Examples, docs, demo and release
+- [x] examples/bullmq-jobs rewritten as a durable task example (polling pattern removed)
+- [x] README "Durable tasks" section
+- [ ] Demo and release fold into Phases 7 to 9
+
 ## Phase 7: Example backend and playground
 **Goal:** Demo app.
-- [ ] Example backend (Express + tRPC + Drizzle + Postgres + Redis/BullMQ)
-- [ ] Better Auth with orgs and roles
-- [ ] Playground Next.js app: tool browser, form-based invocation, call log
-- [ ] Chat panel using `useChat` with `toAiSdkTools`
-- [ ] Socket.IO progress streaming
-- [ ] ECharts latency and usage charts
-- [ ] Docker Compose for the whole thing
-- [ ] Playwright E2E for core flows
+- [x] Example backend (Express + tRPC + Drizzle + Postgres + Redis/BullMQ) - examples/backend, 15 tests (12 integration, 3 chat model selection)
+- [x] Better Auth with orgs and roles (owner/admin/member/viewer, DATA.md visibility matrix)
+- [x] Playground Next.js app: tool browser, form-based invocation, call log (apps/playground)
+- [x] Chat panel using `useChat` with `toAiSdkTools` (scripted demo model by default; a real model when `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is set, since run 2)
+- [x] Socket.IO progress streaming (durable task progress + live call log)
+- [x] ECharts latency and usage charts
+- [x] Docker Compose for the whole thing (docker-compose.yml + docker/demo.Dockerfile)
+- [x] Playwright E2E for core flows (5 tests: role visibility, form call + log, durable task over Socket.IO, chat, charts)
 
-**Exit:** `docker compose up` gives a working demo with role-based tool visibility.
+**Exit:** `docker compose up` gives a working demo with role-based tool visibility. ✓ (Playwright 5/5 against the compose stack on :3000)
 
 ## Phase 8: Docs and observability demo
 - [x] Marketing landing page (apps/landing) — static Next.js export, cream/red/black theme, glassmorphism, Framer Motion, WebGL hero shader, 3D logo, favicon
-- [ ] Docs site (quickstart, concepts, recipes, API reference)
-- [ ] OpenTelemetry + Prometheus + Grafana demo dashboards
-- [ ] README GIF and diagrams
+- [x] Docs site (quickstart, concepts, recipes, API reference) - apps/docs, static export; API and architecture pages render API.md / ARCHITECTURE.md
+- [x] OpenTelemetry + Prometheus + Grafana demo dashboards (compose profile `observability`, spanmetrics, provisioned dashboard)
+- [x] Diagrams: architecture SVG in the README and docs site, Mermaid sequence diagram in ARCHITECTURE.md. No GIF (needs a human recording; the README's placeholder comment was removed in run 4)
 
 ## Phase 9: Release
-- [ ] API review and freeze
-- [ ] Bundle size and treeshaking check
-- [ ] Peer dependency range verification matrix
-- [ ] Changesets release PR flow
-- [ ] Publish with provenance
-- [ ] Announce (GitHub release, MCP and tRPC communities)
+- [ ] API review and freeze (review written: [`reports/run-1/API_REVIEW.md`](./reports/run-1/API_REVIEW.md) with a proposed freeze list; the freeze itself needs human approval)
+- [x] Bundle size and treeshaking check (core 6.60 KB min+gzip after run 3, 6.23 KB in run 1, vs 15 KB limit; `pnpm size`)
+- [x] Peer dependency range verification matrix (`pnpm peer-matrix`: zod 3/4, tRPC 11.37, ai 7.1, bullmq 6.7; all pass)
+- [x] Changesets release PR flow (.github/workflows/release.yml, written, not run)
+- [ ] Publish with provenance (workflow ready; pack + publish --dry-run pass for all 5 packages; human publishes)
+- [ ] Announce (GitHub release, MCP and tRPC communities) - draft in docs/ANNOUNCE.md; human posts
+
+## Hardening (run 2, before release)
+Report: [`reports/run-2/OVERNIGHT.md`](./reports/run-2/OVERNIGHT.md), security: [`reports/run-2/SECURITY_REVIEW.md`](./reports/run-2/SECURITY_REVIEW.md).
+- [x] 1a. Adapters accept a prebuilt `registry` (API review finding 1); demo traces MCP and chat calls
+- [x] 1b. `ToolCallResult` discriminated on `ok` (finding 2)
+- [x] 1c. Remove `meta.mcp.longRunning` (finding 3)
+- [x] 1d. `introspectRouter` off the package root (finding 4)
+- [x] 1e. `createHttpHandler` explicit `auth` option, regex warning removed (finding 6)
+- [x] 1f. Per-call context for `toAiSdkTools` + warnings (finding 7)
+- [x] 1g. Finding 9 deferred; freeze list rewritten; durable-task exports tagged `@experimental`
+- [x] 2. MCP SDK pinned to `~2.6.0`; peer matrix re-run (5/5 cells pass, 201 tests each)
+- [x] 3. `pnpm ci:linux`: Node 20 and 22 on Linux with real Redis and Postgres (all steps pass on both; fixed: turbo dropped `REDIS_URL`/`DATABASE_URL`)
+- [x] 4. `pnpm smoke:tarballs`: clean-room install of the packed packages (14/14 checks; README install lines and the durable-task snippet fixed)
+- [x] 5. 2026-07-28 client and cross-user task tests for the Hono, Express and Next examples (in-memory `report` task in each; Next gets vitest)
+- [x] 6. Security review with negative tests (28 new tests; S1-S4 fixed, S6, S12, S13, S15 open: see the review)
+- [x] 7. Docs match the code; optional real chat model; CONTRIBUTING, SECURITY, issue templates (no API key on this machine: only the scripted model ran)
+
+## Final run (run 3, before release)
+Report: [`reports/run-3/OVERNIGHT.md`](./reports/run-3/OVERNIGHT.md).
+- [x] 1. `docker compose up --build` and the Playwright E2E suite: no regression from run 2 (5/5; MCP endpoint checked with the SDK client); a first-load flake fixed with a warm-up step
+- [x] 2. Per-principal task quota in both stores (default 10, `TOO_MANY_REQUESTS`); Redis reconcile in bounded ZSCAN batches (20,000 tasks: longest script 12 ms, was 135 ms); README "Known limitations"
+- [x] 3. Node 22+ (engines `>=22` in the root and all 5 packages; CI and `ci:linux` run 22 and 24; docs, landing page, peer-matrix text)
+- [x] 4. PHASES.md, API.md and the docs site match the code (all 95 package exports documented; stale PHASES items and three garbled ✓ marks fixed; landing lists all 5 packages)
+
+## Release preparation (run 4)
+Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md).
+- [x] 1a. S16: the playground server sets `X-Forwarded-For` from the connection and drops the client's value; E2E test that a spoofed header no longer bypasses the sign-in rate limit
+- [x] 1b. Freeze list covers the task-quota exports; `taskQuotaMessage` tagged `@experimental` (95 exports, each in exactly one list)
+- [x] 1c. `pnpm ci:linux --node 26` passed (Node 26.15.1, all six steps, 307 tests, 0 skipped), so CI and `ci:linux` now run 22, 24 and 26
+- [x] 2. Secret scan of the history and working tree (gitleaks 8.30.1 over all refs and the tree: no leaks); no tracked env files, build output or files over 5 MB
+- [x] 3. Repository hygiene: 10 unused dependency entries and 5 dead test aliases removed (knip, reviewed by hand); no file needed deleting (every knip "unused file" is spawned by a test or named in a doc)
+- [x] 4. Repository files: LICENSE holder, SECURITY.md, CODE_OF_CONDUCT.md, SUPPORT.md, templates, CODEOWNERS, Dependabot, `.gitattributes`, `.editorconfig`, package metadata for provenance, README badge
+- [x] 5. Private vulnerability reporting enabled (`PUT .../private-vulnerability-reporting` 204; `GET` returns `{"enabled":true}`)
+- [x] 6. CI on every branch and on pull requests (Redis and Postgres services, smoke test, Node 22/24/26, Zod 3 tests); release workflow on `main` only, skipping cleanly without npm credentials; actions pinned to commit SHAs
+- [x] 7. Pushed `overnight/release-prep`, draft PR [#2](https://github.com/arhat-dahiwale/trpc-mcp-agent/pull/2) to `main`, CI green after one fix cycle (zod 3 job excluded the demo backend, whose Better Auth needs zod 4)
+- [x] 8. Final push with the report
 
 ## Backlog
 - tRPC subscriptions
 - MCP resources and prompts helpers
-- Output schema support
 - OAuth helper recipes for HTTP transport
+- A global cap on stored tasks, and paged reads in custom stores (the per-principal quota landed in run 3)
 - CLI: `npx trpc-mcp inspect ./router.ts`

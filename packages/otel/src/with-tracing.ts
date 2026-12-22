@@ -74,13 +74,13 @@ export function withTracing<TRegistry extends ToolRegistry>(
             if (recordIo) {
               span.setAttribute("trpc_mcp.io.output", truncated(result.data, ioLimit));
             }
-          } else if (result.error?.code === "NOT_FOUND") {
+          } else if (result.error.code === "NOT_FOUND") {
             span.setAttribute("trpc_mcp.result", "denied");
             span.setStatus({ code: SpanStatusCode.ERROR, message: "NOT_FOUND" });
             span.setAttribute("trpc_mcp.error.code", "NOT_FOUND");
           } else {
             span.setAttribute("trpc_mcp.result", "error");
-            const code = result.error?.code ?? "INTERNAL";
+            const code = result.error.code;
             span.setStatus({ code: SpanStatusCode.ERROR, message: code });
             span.setAttribute("trpc_mcp.error.code", code);
           }

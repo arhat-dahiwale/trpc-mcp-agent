@@ -1,0 +1,84 @@
+# Changesets release flow with npm provenance. Runs on pushes to main only.
+#
+# With pending changesets it opens or refreshes a "Version packages" pull request;
+# merging that pull request publishes the bumped packages to npm with provenance.
+#
+# Nothing happens until npm credentials exist. Either:
+#   - add an NPM_TOKEN repository secret (an npm automation token for the @trpc-mcp
+#     scope; needed for the first publish, because trusted publishing can only be set
+#     up for packages that already exist on npm), or
+#   - configure npm trusted publishing for each package and set the repository
+#     variable NPM_TRUSTED_PUBLISHING to "true".
+# Without either, the "credentials" job prints a notice and the release job is skipped.
+# Before the first release, also review reports/run-1/API_REVIEW.md and freeze the API.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  credentials:
+    name: Check npm credentials
+    # Never from another branch or a fork, whatever starts the workflow.
+    if: github.ref == 'refs/heads/main' && github.repository == 'arhat-dahiwale/trpc-mcp-agent'
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TRUSTED_PUBLISHING: ${{ vars.NPM_TRUSTED_PUBLISHING }}
+        run: |
+          if [ -n "$NPM_TOKEN" ] || [ "$TRUSTED_PUBLISHING" = "true" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "npm credentials found; the release job runs."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Release skipped::No NPM_TOKEN secret and NPM_TRUSTED_PUBLISHING is not \"true\", so nothing was versioned or published. See the comment at the top of .github/workflows/release.yml."
+          fi
+
+  release:
+    name: Version or publish
+    needs: credentials
+    if: needs.credentials.outputs.configured == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # version pull request, release commit, tags and GitHub releases
+      pull-requests: write # version pull request
+      id-token: write # npm provenance and trusted publishing (OIDC)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 (version from packageManager)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # npm 11 (bundled with Node 24) supports trusted publishing.
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm check:publish
+      - run: node scripts/bundle-size.mjs
+      - name: Create version pull request or publish
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          version-script: pnpm changeset version
+          publish-script: pnpm release
+          pr-title: "chore: version packages"
+          commit-message: "chore: version packages"
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"

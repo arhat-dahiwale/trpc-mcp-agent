@@ -34,6 +34,7 @@ const SAFE_TRPC_CODES = new Set([
   "NOT_FOUND",
   "TIMEOUT",
   "CLIENT_CLOSED_REQUEST",
+  "TOO_MANY_REQUESTS",
 ]);
 
 const GENERIC_INTERNAL_MESSAGE = "Internal error while executing the tool.";
@@ -56,8 +57,11 @@ function trpcCodeToToolCode(code: string): ToolErrorCode {
       return "TIMEOUT";
     case "CLIENT_CLOSED_REQUEST":
       return "CANCELLED";
+    case "TOO_MANY_REQUESTS":
+      // Rate limits and quotas: the caller can retry later, so say so.
+      return "TOO_MANY_REQUESTS";
     default:
-      // METHOD_NOT_SUPPORTED, CONFLICT, PRECONDITION_FAILED, TOO_MANY_REQUESTS,
+      // METHOD_NOT_SUPPORTED, CONFLICT, PRECONDITION_FAILED,
       // SERVICE_UNAVAILABLE, INTERNAL_SERVER_ERROR and anything unknown.
       return "INTERNAL";
   }

@@ -30,12 +30,23 @@ export interface McpMeta {
     tags?: string[];
     /** MCP annotations (hints for clients, derived from procedure type by default). */
     annotations?: ToolAnnotations;
-    /** Marks the tool as long-running; enables the progress contract. */
-    longRunning?: boolean;
     /** Hard timeout for calls to this tool, in milliseconds. */
     timeoutMs?: number;
+    /**
+     * Durable task mode (MCP Tasks extension). `"optional"`: a client that
+     * declared the extension gets a task, others get a normal call.
+     * `"required"`: clients without the extension get `-32021`. Absent: off.
+     * @experimental
+     */
+    task?: ToolTaskMode;
   };
 }
+
+/**
+ * Durable task mode for a tool.
+ * @experimental
+ */
+export type ToolTaskMode = "optional" | "required";
 
 /** MCP tool annotations. Defaults derive from the procedure type. */
 export interface ToolAnnotations {
@@ -75,24 +86,56 @@ export interface ToolDefinition {
   outputSchema?: JsonSchema;
   annotations: ToolAnnotations;
   tags: string[];
-  longRunning: boolean;
   timeoutMs?: number;
+  /**
+   * Durable task mode; absent when the tool never runs as a task.
+   * @experimental
+   */
+  task?: ToolTaskMode;
 }
 
 /** Subset of a tool definition passed to policy functions. */
 export type ToolInfo = Pick<ToolDefinition, "name" | "path" | "type" | "tags">;
 
-/** A sanitized tool result. Errors never carry stacks or context. */
-export interface ToolCallResult {
-  ok: boolean;
-  data?: unknown;
-  error?: { code: ToolErrorCode; message: string };
+/**
+ * A sanitized tool result, discriminated on `ok`. Narrow before reading:
+ * `if (result.ok) result.data; else result.error.code`. The other branch's
+ * field is typed `never`, so `result.error?.code` also type-checks.
+ * Errors never carry stacks or context.
+ */
+export type ToolCallResult = ToolCallSuccess | ToolCallFailure;
+
+export interface ToolCallSuccess {
+  ok: true;
+  /** The procedure's return value (may be `undefined`). */
+  data: unknown;
+  error?: never;
   durationMs: number;
+}
+
+export interface ToolCallFailure {
+  ok: false;
+  error: ToolCallError;
+  data?: never;
+  durationMs: number;
+}
+
+/** A sanitized error: a known code and a message that is safe to show. */
+export interface ToolCallError {
+  code: ToolErrorCode;
+  message: string;
 }
 
 /** Error codes that may cross the boundary. Denied and unknown both map to NOT_FOUND. */
 export type ToolErrorCode =
-  "BAD_REQUEST" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "TIMEOUT" | "CANCELLED" | "INTERNAL";
+  | "BAD_REQUEST"
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "TIMEOUT"
+  | "CANCELLED"
+  | "TOO_MANY_REQUESTS"
+  | "INTERNAL";
 
 export type ToolPolicy<Ctx> = (ctx: Ctx, tool: ToolInfo) => boolean | Promise<boolean>;
 
@@ -108,7 +151,15 @@ export interface CallOptions {
   /** Receives progress events from `ctx.mcp.progress`. */
   onProgress?: (event: McpProgressEvent) => void;
   /** Logical transport name, used for tracing attributes. */
-  transport?: "stdio" | "http" | "ai-sdk" | (string & {});
+  transport?: "stdio" | "http" | "ai-sdk" | "task" | (string & {});
+  /**
+   * Wait for the procedure to really end, even after cancellation or a
+   * timeout aborted `ctx.mcp.signal`, and report what it actually did.
+   * Default `false`: return CANCELLED/TIMEOUT immediately (abort race).
+   * The task runner sets this (decision D5).
+   * @experimental
+   */
+  awaitProcedure?: boolean;
 }
 
 export interface McpProgressEvent {

@@ -21,8 +21,8 @@ export interface McpMeta {
       idempotentHint?: boolean;
       openWorldHint?: boolean;
     };
-    longRunning?: boolean;       // enables progress contract
     timeoutMs?: number;
+    task?: "optional" | "required"; // durable task mode (MCP Tasks extension); absent = off
   };
 }
 
@@ -38,16 +38,18 @@ export interface ToolDefinition {
   outputSchema?: JsonSchema;
   annotations: Required<NonNullable<McpMeta["mcp"]>>["annotations"];
   tags: string[];
-  longRunning: boolean;
   timeoutMs?: number;
+  task?: "optional" | "required";
 }
 
-export interface ToolCallResult {
-  ok: boolean;
-  data?: unknown;
-  error?: { code: string; message: string };   // sanitized
-  durationMs: number;
-}
+export type ToolErrorCode =
+  | "BAD_REQUEST" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND"
+  | "TIMEOUT" | "CANCELLED" | "TOO_MANY_REQUESTS" | "INTERNAL";
+
+// Discriminated on `ok`; narrow before reading data or error.
+export type ToolCallResult =
+  | { ok: true; data: unknown; error?: never; durationMs: number }
+  | { ok: false; error: { code: ToolErrorCode; message: string }; data?: never; durationMs: number }; // sanitized
 
 export type ToolPolicy<Ctx> = (
   ctx: Ctx,
@@ -70,6 +72,26 @@ export type TransportInfo =
   | { transport: "ai-sdk"; options?: unknown };
 ```
 
+### Durable task records (`TaskStore`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `taskId` | string | `crypto.randomUUID()`; unguessable, never sufficient for access |
+| `ownerKey` | string | `principalKey(principal)`: JSON of `[tenantId ?? null, id]` |
+| `tool`, `toolType` | string, `query` \| `mutation` | resolved again with policy at execution |
+| `input` | JSON | deleted when the task becomes terminal |
+| `principal` | `TaskPrincipal` | plain JSON, 4096 UTF-8 bytes max, no tokens |
+| `status` | `working` \| `completed` \| `failed` \| `cancelled` | terminal states never change |
+| `statusMessage` | string? | progress text, "Cancellation requested", "Task interrupted" |
+| `result` | `ToolCallResult`? | `completed` only, sanitized, includes tool errors |
+| `failure` | `{ code, message }`? | `failed` only (infrastructure) |
+| `createdAt`, `lastUpdatedAt` | ms | exposed as ISO 8601 |
+| `ttlMs` | number | finite; extended on settle to at least `retentionMs` after completion (a result can outlive the requested TTL; the input never does) |
+| `claimedBy`, `leaseExpiresAt` | string?, ms? | set once by `claim`; a lapsed lease is settled `failed` by `reconcile` |
+| `cancelRequested` | boolean | D5: running mutations keep working until they end |
+
+**Quota (run 3).** A principal (ownership key) may own at most `maxActiveTasksPerPrincipal` working tasks at a time (store option, default `DEFAULT_MAX_ACTIVE_TASKS_PER_PRINCIPAL` = 10, `Infinity` turns it off). `create` throws `TaskQuotaExceededError` beyond it. Completed, failed, cancelled and expired tasks do not count; a running mutation whose cancellation was only requested still does.
+
 ### Naming rules
 - Path `a.b.c` becomes `a_b_c`.
 - Allowed characters: `[a-zA-Z0-9_-]`, max 64 chars.
@@ -78,6 +100,15 @@ export type TransportInfo =
 ---
 
 ## 2. Example backend: PostgreSQL (Drizzle)
+
+**As implemented in `examples/backend` (Phase 7):**
+- Better Auth creates and migrates its own tables (`user`, `session`, `account`, `verification`, `organization`, `member`, `invitation`) with camelCase columns (`"userId"`, `"organizationId"`). Roles: `owner`, `admin`, `member`, `viewer`.
+- App tables come from Drizzle Kit (`examples/backend/drizzle/0000_init.sql`): `notes`, `tasks`, `tool_calls`. They reference Better Auth ids by value, without foreign keys (Better Auth owns those tables and their migrations).
+- `report_jobs` is not used: durable tasks live in the Redis task store (`@trpc-mcp/tasks-bullmq`).
+- `chat_threads` / `chat_messages` are not implemented: chat history stays in the browser.
+- `tool_calls.source` values: `playground`, `chat`, `mcp-http`, `task`. `input` and `output` are nullable and only written with `LOG_TOOL_IO=1`.
+
+The original design sketch follows.
 
 Better Auth manages the identity tables. Table and column names below are the intended shape. Confirm against the Better Auth schema generator output when implementing.
 
@@ -178,21 +209,21 @@ CREATE INDEX chat_messages_thread_idx ON chat_messages (thread_id, created_at);
 
 ## 3. Redis
 
+`RedisTaskStore` keys use the store's `prefix` (default `trpc-mcp:tasks:`; the demo backend uses `{TASKS_PREFIX}tasks:`, so `demo:tasks:` by default).
+
 | Key / structure | Purpose | TTL |
 |---|---|---|
-| `bull:reports:*` | BullMQ queue internals | managed by BullMQ |
-| `progress:{jobId}` | Latest progress snapshot (JSON) | 1 hour |
-| `rate:{userId}:{tool}` | Sliding-window rate limit counter | 60 s |
-| Socket.IO adapter channels | Fan-out of progress events | n/a |
+| `{prefix}task:{taskId}` (hash) | One task: the fields of the table in section 1 | native key expiry at `createdAt + ttlMs`; extended on settle |
+| `{prefix}working` (sorted set, score = created at) | Ids of working tasks, walked by `reconcile` in ZSCAN batches of `reconcileBatchSize` (default 100) | entries leave when the task ends or expires |
+| `{prefix}owner:{sha1(ownerKey)}` (sorted set, score = deadline) | Working tasks of one principal, for the quota | expires with its longest task; entries leave when a task ends |
+| `bull:{queueName}:*` | BullMQ queue internals (`queueName` default `trpc-mcp-tasks`; the demo uses `demo_tasks`) | managed by BullMQ |
+| Socket.IO adapter channels | Fan-out of the live call log across backend instances | n/a |
 
-### BullMQ job payload (`reports` queue)
+### BullMQ job payload
 
 ```ts
-interface ReportJobData {
-  reportJobId: string;
-  organizationId: string;
-  requestedBy: string;
-  params: { from: string; to: string; format: "csv" | "pdf" };
+interface TaskJobData {
+  taskId: string; // the only payload: input and principal stay in the task store
 }
 ```
 

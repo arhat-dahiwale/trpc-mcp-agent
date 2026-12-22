@@ -6,9 +6,9 @@ export default defineConfig({
     alias: {
       "@trpc-mcp/core": resolve(import.meta.dirname, "../../packages/core/src/index.ts"),
       "@trpc-mcp/mcp": resolve(import.meta.dirname, "../../packages/mcp/src/index.ts"),
-      "@trpc-mcp/test-utils": resolve(
+      "@trpc-mcp/tasks-bullmq": resolve(
         import.meta.dirname,
-        "../../packages/test-utils/src/index.ts",
+        "../../packages/tasks-bullmq/src/index.ts",
       ),
     },
   },

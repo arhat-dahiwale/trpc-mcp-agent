@@ -11,6 +11,9 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts", "test/**/*.test.ts"],
+    // The first zod-to-json-schema load can take >5 s (vitest's default)
+    // when turbo runs every package's tests in parallel.
+    testTimeout: 15000,
     typecheck: {
       enabled: true,
       include: ["src/**/*.test-d.ts", "test/**/*.test-d.ts"],

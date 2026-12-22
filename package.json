@@ -5,18 +5,25 @@
   "type": "module",
   "packageManager": "pnpm@12.8.1",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "build": "turbo run build",
+    "dev": "turbo run dev --filter=@trpc-mcp/examples-backend --filter=@trpc-mcp/playground",
+    "test:e2e": "turbo run test:e2e",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint && prettier --check .",
     "format": "prettier --write .",
     "test": "turbo run test",
-    "test:zod3": "node scripts/use-zod.mjs 3 && turbo run test",
+    "test:zod3": "node scripts/use-zod.mjs 3 && turbo run test --filter=!@trpc-mcp/examples-backend",
     "test:zod4": "node scripts/use-zod.mjs 4 && turbo run test",
     "check:publish": "turbo run check:publish",
-    "changeset": "changeset"
+    "changeset": "changeset",
+    "release": "pnpm build && changeset publish",
+    "size": "node scripts/bundle-size.mjs",
+    "peer-matrix": "node scripts/peer-matrix.mjs",
+    "ci:linux": "node scripts/ci-linux.mjs",
+    "smoke:tarballs": "node scripts/smoke-tarballs.mjs"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
@@ -28,7 +35,6 @@
     "publint": "0.3.25",
     "turbo": "2.11.10",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.72.1",
-    "vitest": "5.1.0"
+    "typescript-eslint": "8.72.1"
   }
 }

@@ -4,11 +4,10 @@
  * HTTP client against a node:http server that adapts to the fetch handler.
  */
 
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createServer, type Server as NodeServer } from "node:http";
 import { describe, expect, it, afterAll } from "vitest";
-import { createHttpHandler } from "./http.js";
+import { createHttpHandler, type HttpHandlerOptions } from "./http.js";
 import { testContexts, testRouter, type TestContext, type TestRouter } from "@trpc-mcp/test-utils";
 
 function makeHandler(context: () => TestContext) {
@@ -23,7 +22,7 @@ function makeHandler(context: () => TestContext) {
       if (auth === "Bearer good-token") return context();
       return testContexts.anonymous();
     },
-    suppressAuthWarning: true,
+    auth: "custom",
   });
 }
 
@@ -160,23 +159,65 @@ describe("createHttpHandler (direct fetch-style)", () => {
     expect(JSON.stringify(body)).not.toContain("at ");
   });
 
-  it("warns when the context factory ignores auth", () => {
-    const warnings: string[] = [];
+  it("throws a TypeError when auth is missing or not a known mode", () => {
+    const base = {
+      router: testRouter,
+      name: "auth-test",
+      version: "0",
+      createContext: () => testContexts.member(),
+    };
+    // JavaScript callers, or casts, bypass the required type.
+    const missing = base as unknown as HttpHandlerOptions<TestRouter, TestContext>;
+    const unknownMode = { ...base, auth: "bearer" } as unknown as HttpHandlerOptions<
+      TestRouter,
+      TestContext
+    >;
+    expect(() => createHttpHandler(missing)).toThrow(TypeError);
+    expect(() => createHttpHandler(unknownMode)).toThrow(/options\.auth is required/);
+  });
+
+  it("does not warn or inspect createContext source for either auth mode", () => {
+    const warnings: unknown[] = [];
     const original = console.warn;
-    console.warn = (msg: string) => warnings.push(msg);
+    console.warn = (...args: unknown[]) => warnings.push(args);
     try {
-      createHttpHandler<TestRouter, TestContext>({
-        router: testRouter,
-        name: "warn-test",
-        version: "0",
-        createContext: () => testContexts.member(),
-      });
+      for (const auth of ["custom", "none"] as const) {
+        // A factory that reads no auth material at all: the old regex
+        // heuristic warned here; the explicit mode replaces it.
+        createHttpHandler<TestRouter, TestContext>({
+          router: testRouter,
+          name: "auth-test",
+          version: "0",
+          createContext: () => testContexts.member(),
+          auth,
+        });
+      }
     } finally {
       console.warn = original;
     }
-    expect(warnings.some((w) => w.includes("does not appear to read any authentication"))).toBe(
-      true,
+    expect(warnings).toEqual([]);
+  });
+
+  it('serves an open endpoint with auth: "none" (anonymous policy still applies)', async () => {
+    const handler = createHttpHandler<TestRouter, TestContext>({
+      router: testRouter,
+      name: "open-test",
+      version: "0",
+      createContext: () => testContexts.anonymous(),
+      auth: "none",
+    });
+    const body = await readJson(
+      await post(handler, {
+        jsonrpc: "2.0",
+        id: 9,
+        method: "tools/call",
+        params: { name: "notes_create", arguments: { title: "t" } },
+      }),
     );
+    const result = body.result as { isError?: boolean; content: Array<{ text: string }> };
+    // "none" documents the choice; it does not bypass middleware.
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.content[0]?.text ?? "{}").code).toBe("UNAUTHORIZED");
   });
 
   it("answers GET with 405 instead of opening an SSE stream (stateless)", async () => {

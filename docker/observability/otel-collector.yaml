@@ -1,0 +1,36 @@
+# Spans from @trpc-mcp/otel (one per tool call) -> spanmetrics -> Prometheus.
+# Config keys verified against the spanmetrics connector README
+# (opentelemetry-collector-contrib, connector/spanmetricsconnector).
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+connectors:
+  spanmetrics:
+    namespace: trpcmcp
+    histogram:
+      explicit:
+        buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2500ms, 5s, 10s]
+    dimensions:
+      - name: trpc_mcp.tool.name
+      - name: trpc_mcp.result
+      - name: trpc_mcp.transport
+    exclude_dimensions: ["collector.instance.id"]
+    metrics_flush_interval: 5s
+
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [spanmetrics, debug]
+    metrics:
+      receivers: [spanmetrics]
+      exporters: [prometheus]

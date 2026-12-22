@@ -1,59 +1,86 @@
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { createMcpHandler } from "@modelcontextprotocol/server";
+import { resolveToolRegistry } from "@trpc-mcp/core";
 import type { AnyRouter } from "@trpc/server";
 import type { McpServerOptions } from "./types.js";
-import { createMcpServer } from "./server.js";
+import { buildMcpServer, contextOrUndefined } from "./server.js";
 
-export interface HttpHandlerOptions<TRouter extends AnyRouter, Ctx> extends McpServerOptions<
-  TRouter,
-  Ctx
-> {
+/**
+ * How an HTTP endpoint authenticates callers.
+ *
+ * - `"custom"`: your `createContext` authenticates every request (reads the
+ *   `Authorization` header, a cookie or a session from `info.request`), and
+ *   your tRPC middleware rejects callers it does not accept.
+ * - `"none"`: the endpoint is deliberately open. Anyone who can reach it can
+ *   call every exposed tool that your middleware allows for an anonymous
+ *   context. Use it for local development or tools that are safe to publish.
+ */
+export type HttpAuthMode = "custom" | "none";
+
+export type HttpHandlerOptions<TRouter extends AnyRouter, Ctx> = McpServerOptions<TRouter, Ctx> & {
   /**
-   * The handler warns on creation when the context factory looks like it
-   * ignores authentication (a source-code heuristic, not a guarantee).
-   * Set to true to silence that warning.
+   * Required: how this endpoint authenticates callers (see {@link HttpAuthMode}).
+   * The handler does not authenticate anything itself; the option makes an
+   * open endpoint an explicit choice in code instead of an accident.
    */
-  suppressAuthWarning?: boolean;
-}
+  auth: HttpAuthMode;
+};
 
-function looksLikeItReadsAuth(fn: (...args: never[]) => unknown): boolean {
-  try {
-    const source = fn.toString();
-    return /authorization|bearer|cookie|session|token|auth|api[-_]?key|x-api/i.test(source);
-  } catch {
-    return true; // opaque function: assume the author knows what they are doing
-  }
+function isAuthMode(value: unknown): value is HttpAuthMode {
+  return value === "custom" || value === "none";
 }
 
 /**
  * Create a fetch-style MCP endpoint over the Streamable HTTP transport.
  *
- * Runs on Node 20+, Bun, Deno, Cloudflare Workers, Hono, Next.js Route
+ * Serves both protocol eras from one endpoint through the SDK's
+ * `createMcpHandler`: the 2026-07-28 revision (per-request `_meta` envelope,
+ * no `initialize`) and 2025-era clients (`initialize` handshake) via the
+ * SDK's stateless legacy fallback.
+ *
+ * Runs on Node 22+, Bun, Deno, Cloudflare Workers, Hono, Next.js Route
  * Handlers - anything that speaks Web Standard `Request`/`Response`.
  *
- * Stateless mode: every request gets a fresh server + transport and builds
- * its context from that request (`createContext({ transport: "http",
- * request })`). No session state is kept; clients may send `initialize` on
- * every request or rely on stateless-aware clients.
+ * Stateless: every request gets a fresh server and builds its context from
+ * that request (`createContext({ transport: "http", request })`). No session
+ * state is kept; 2025-era clients may send `initialize` on every request.
  *
  * Security notes:
  * - Authentication is entirely in YOUR `createContext` (read the
- *   `Authorization` header from `info.request`). The handler warns on
- *   creation when the factory looks like it ignores auth.
+ *   `Authorization` header from `info.request`). `auth` is required so that
+ *   an unauthenticated endpoint (`auth: "none"`) is always a visible choice.
  * - Errors never include stacks or internals (sanitized by the registry).
+ *
+ * @throws TypeError when `options.auth` is not `"custom"` or `"none"`.
  */
 export function createHttpHandler<TRouter extends AnyRouter, Ctx>(
   options: HttpHandlerOptions<TRouter, Ctx>,
 ): (req: Request) => Promise<Response> {
-  if (
-    options.suppressAuthWarning !== true &&
-    looksLikeItReadsAuth(options.createContext as unknown as (...args: never[]) => unknown) ===
-      false
-  ) {
-    // Diagnostics only; stderr-bound via console.warn. Never part of responses.
-    console.warn(
-      "[trpc-mcp] createHttpHandler: the provided createContext does not appear to read any authentication material (headers/tokens/cookies). MCP over HTTP without authentication exposes the exposed tools to anyone who can reach the endpoint.",
+  // Checked at runtime too: JavaScript callers get no compile-time error.
+  if (!isAuthMode((options as { auth?: unknown }).auth)) {
+    throw new TypeError(
+      'createHttpHandler: options.auth is required and must be "custom" (createContext authenticates each request) or "none" (the endpoint is deliberately open).',
     );
   }
+
+  // Built once: introspection and schema conversion do not run per request.
+  const registry = resolveToolRegistry<TRouter, Ctx>(options);
+
+  // One factory serves both eras; it runs once per HTTP request.
+  const handler = createMcpHandler(async (rc) => {
+    // `requestInfo` is the HTTP request being served. The fallback only
+    // matters if the SDK ever builds an instance without one (for example a
+    // discovery probe); an empty request yields an unauthenticated context.
+    const request = rc.requestInfo ?? new Request("http://localhost/");
+    const info = { transport: "http", request } as const;
+    // With tasks, build the context first: the task principal must be known
+    // synchronously when the SDK serves tasks/get, update and cancel.
+    const context =
+      options.tasks !== undefined ? await contextOrUndefined(options, info) : undefined;
+    return buildMcpServer(options, info, {
+      registry,
+      ...(context !== undefined ? { context } : {}),
+    }).instance;
+  });
 
   return async (request: Request): Promise<Response> => {
     // Stateless mode has no session for a GET SSE stream to attach to, and
@@ -78,14 +105,8 @@ export function createHttpHandler<TRouter extends AnyRouter, Ctx>(
         },
       );
     }
-    // Stateless: a fresh transport + server per request, context per request.
-    const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-    });
-    const mcpServer = createMcpServer(options, { transport: "http", request });
-    await mcpServer.server.connect(transport);
     try {
-      return await transport.handleRequest(request);
+      return await handler.fetch(request);
     } catch {
       // Transport-level failure (bad JSON-RPC etc.). Never leak internals.
       return new Response(

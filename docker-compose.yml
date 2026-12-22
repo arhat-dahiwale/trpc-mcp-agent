@@ -1,0 +1,141 @@
+# Demo stack: `docker compose up --build`, then open http://localhost:3000.
+# MCP endpoint: http://localhost:3000/mcp (Authorization: Bearer <session token>,
+# shown in the playground's MCP tab). DEMO ONLY: seeded users share a published
+# password and the default auth secret is not secret. Set BETTER_AUTH_SECRET
+# for anything beyond a local demo.
+
+name: trpc-mcp-demo
+
+x-backend-build: &backend-build
+  context: .
+  dockerfile: docker/demo.Dockerfile
+  target: backend
+
+x-backend-env: &backend-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://trpcmcp:trpcmcp-demo@postgres:5432/trpcmcp
+  REDIS_URL: redis://redis:6379
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-demo-only-insecure-secret-0123456789abcdef}
+  PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+  TASKS_PREFIX: "demo:"
+  # The observability profile runs a collector here; without it, exports fail quietly.
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+  # Optional: a real chat model when one of these keys is set in your shell
+  # (Anthropic wins if both are); otherwise the scripted demo model.
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  CHAT_MODEL: ${CHAT_MODEL:-}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: trpcmcp
+      POSTGRES_PASSWORD: trpcmcp-demo
+      POSTGRES_DB: trpcmcp
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trpcmcp"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    # Durable tasks need persistence.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build: *backend-build
+    image: trpc-mcp-demo-backend
+    environment: *backend-env
+    command: ["sh", "-c", "pnpm migrate && pnpm seed"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  backend:
+    # Built once by the migrate service.
+    image: trpc-mcp-demo-backend
+    pull_policy: never
+    environment:
+      <<: *backend-env
+      PORT: "3001"
+      WORKER: separate
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  worker:
+    image: trpc-mcp-demo-backend
+    pull_policy: never
+    environment: *backend-env
+    command: ["pnpm", "worker"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  playground:
+    build:
+      context: .
+      dockerfile: docker/demo.Dockerfile
+      target: playground
+      args:
+        BACKEND_URL: http://backend:3001
+    ports:
+      - "${PLAYGROUND_PORT:-3000}:3000"
+    depends_on:
+      backend: { condition: service_healthy }
+
+  # --- docker compose --profile observability up ---------------------------
+  otel-collector:
+    profiles: [observability]
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./docker/observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./docker/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "${PROMETHEUS_PORT:-9091}:9090"
+    depends_on: [otel-collector]
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:13.3.3
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/tool-calls.json
+    volumes:
+      - ./docker/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${GRAFANA_PORT:-3300}:3000"
+    depends_on: [prometheus]
+
+volumes:
+  pgdata:
+  redisdata:

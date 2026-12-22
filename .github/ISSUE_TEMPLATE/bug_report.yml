@@ -1,0 +1,61 @@
+name: Bug report
+description: Something in a @trpc-mcp package does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems: do not file them here. See SECURITY.md for private reporting.
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options:
+        - "@trpc-mcp/core"
+        - "@trpc-mcp/mcp"
+        - "@trpc-mcp/ai-sdk"
+        - "@trpc-mcp/otel"
+        - "@trpc-mcp/tasks-bullmq"
+        - Demo (examples/backend, apps/playground)
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Where does it happen?
+      multiple: true
+      options:
+        - stdio
+        - Streamable HTTP (createHttpHandler)
+        - AI SDK (toAiSdkTools)
+        - Durable tasks
+        - Registry / policy / schemas
+        - Other
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: A router, the call you made, and the output. A link to a repository works too.
+      render: ts
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: "Package version, Node, @trpc/server, zod, @modelcontextprotocol/server, ai (as relevant)"
+      placeholder: "@trpc-mcp/mcp 0.1.0, Node 22.12, @trpc/server 11.23.0, zod 4.6.7, MCP SDK 2.6.0"
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client and protocol revision (if MCP)
+      placeholder: "Claude Desktop, MCP Inspector, SDK client pinned to 2026-07-28, ..."

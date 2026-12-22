@@ -2,11 +2,34 @@
   "name": "@trpc-mcp/mcp",
   "version": "0.1.0",
   "description": "MCP server adapter for tRPC routers: stdio and Streamable HTTP transports backed by @trpc-mcp/core.",
+  "keywords": [
+    "trpc",
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "stdio",
+    "streamable-http",
+    "ai",
+    "agents"
+  ],
   "license": "MIT",
+  "author": {
+    "name": "arhat-dahiwale",
+    "url": "https://github.com/arhat-dahiwale"
+  },
+  "homepage": "https://github.com/arhat-dahiwale/trpc-mcp-agent/tree/main/packages/mcp#readme",
+  "bugs": {
+    "url": "https://github.com/arhat-dahiwale/trpc-mcp-agent/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arhat-dahiwale/trpc-mcp-agent.git",
+    "directory": "packages/mcp"
+  },
   "type": "module",
   "sideEffects": false,
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -33,21 +56,26 @@
     "test": "vitest run",
     "check:publish": "publint && attw --pack ."
   },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "dependencies": {
     "@trpc-mcp/core": "workspace:*"
   },
   "peerDependencies": {
-    "@modelcontextprotocol/sdk": "^1.20.0"
+    "@modelcontextprotocol/server": "~2.6.0"
   },
   "devDependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "@trpc-mcp/core": "workspace:*",
+    "@modelcontextprotocol/client": "~2.6.0",
+    "@modelcontextprotocol/server": "~2.6.0",
+    "@trpc-mcp/test-utils": "workspace:*",
     "@trpc/server": "11.23.0",
     "@types/node": "24.10.1",
     "tsup": "9.0.0",
+    "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vitest": "5.1.0",
-    "zod": "4.6.7",
-    "@trpc-mcp/test-utils": "workspace:*"
+    "zod": "4.6.7"
   }
 }
