@@ -739,3 +739,21 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 - FINISH: the local Redis and Postgres containers are stopped at the end because this run started them; the portable `gh` and its helper scripts are deleted from the temp directory.
 **Problems / blockers:** none blocked. Found and fixed: S16 (task 1a); the zod 3 CI job ran the demo backend's tests, which need zod 4 (CI cycle 1); CONTRIBUTING relied on corepack, which Node 26 lacks. Not verified: whether pnpm 12's publish supports npm trusted publishing (listed for the human).
 **Status:** completed. `overnight/release-prep` pushed, draft PR #2 open and not merged, CI green. Nothing published, tagged or released; `main` untouched. No background processes or started containers left.
+
+---
+## Session 18: 2026-12-27 | Kiro | Release-readiness check (no code change)
+**Goal:** Check another assistant's summary of the release status (not published, no human review, demand check open, "about an hour" to publish through NPM_TOKEN and the release workflow) and say whether the coding is done.
+**Context read:** AGENTS.md, PHASES.md, LOGS.md (Sessions 15-17), `reports/run-4/OVERNIGHT.md`, README.md, `.github/workflows/release.yml`, `.changeset/*`, every workspace `package.json`, `packages/core/src/registry.ts` and `errors.ts`.
+**Work done:** verification only. No file changed except this entry.
+**Dependencies added/removed:** none.
+**Verification:**
+- Local (Windows, Node 24.2.0, `CI=true`, the local Redis on 6399 and Postgres on 5439, started for this check and stopped after): `pnpm typecheck --force` 21/21, 0 cached; `pnpm exec turbo run lint --force` 16/16, 0 cached, and `prettier --check .` clean; `pnpm test --force` 19/19, 307 passed, 0 skipped. Note: `pnpm lint --force` hands `--force` to prettier, not turbo, so turbo replays a cached lint; run turbo directly to force it.
+- GitHub API: CI runs 50961864671 (push) and 50961873199 (pull request) on 2b9724d are both `success`, six jobs each, smoke:tarballs included. PR #2 is a draft, mergeable, 53 commits, 242 files, 0 reviews; PR #1 had 0 reviews; the only comment on each is CodeRabbit skipping its review. 73 of 74 commits are authored by `Agent <agent@localhost>`; the other is the merge of PR #1. The repository has 0 stars and 0 forks.
+- npm registry: all five `@trpc-mcp/*` packages answer 404, and `/-/org/trpc-mcp/package` answers 404 (existing orgs answer 200), so the scope looks unclaimed. The latest peers satisfy every peer range: MCP server 2.6.0, @trpc/server 11.37.2, zod 4.6.7, ai 7.1.21, bullmq 6.9.3, @opentelemetry/api 1.10.0.
+- `pnpm changeset status --verbose`: the first release would publish core, mcp, ai-sdk and otel as 0.2.0 and tasks-bullmq as 0.1.0 (they start at 0.1.0 and 0.0.0, and the changesets are minor bumps).
+**Library and service APIs verified:**
+- changesets/action `action.yml` at the pinned SHA 8e7ff653 (v2.2.0): `version-script`, `publish-script`, `pr-title` and `commit-message` match release.yml.
+- @changesets/cli 3.0.3 (`dist/getPublishPlan.mjs`): in a pnpm workspace it publishes with `pnpm publish`, which rewrites `workspace:*`.
+- npm docs (about-access-tokens, trusted-publishers) and the GitHub changelog of 2026-12-14: only granular access tokens exist since November 2025, so there is no "automation" token; organization access on a token does not grant publish rights; npm targets 2027-02-28 to end direct publishing with bypass-2FA tokens and will expire those tokens then (the docs page still says January 2027); trusted publishing is configured per existing package, configurations created after 2026-09-03 allow only `npm stage publish` unless direct publishing is selected, and a new configuration must complete a publish within 2 days.
+**Problems / blockers:** none. Not checked: repository secrets (no authenticated GitHub CLI on this machine).
+**Status:** completed. Nothing committed, pushed or published; the test containers are stopped again.
