@@ -33,3 +33,10 @@ await executor.start(
 - State changes are Lua scripts using the Redis clock; expiry uses native key TTLs.
 - Run Redis with persistence (AOF or RDB). Single Redis instance only (not Redis Cluster).
 - Peer dependency: `bullmq` ^6. Any client with `eval` and `hgetall` (for example `ioredis`) works for the store.
+
+## First release: 0.1.0 (experimental)
+
+- `RedisTaskStore`: atomic Lua scripts, the Redis clock, native expiry, and at most 10 working tasks per caller by default (`maxActiveTasksPerPrincipal`).
+- `BullMqTaskExecutor`: one attempt per task and no stalled-job recovery, so a claimed task never runs twice.
+- Tasks survive a restart of the MCP server and the worker. A task that was running when its worker died settles `failed` ("Task interrupted").
+- The whole package is experimental, like the MCP SDK's Tasks extension it builds on, and may change in a minor release.

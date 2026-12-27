@@ -4,4 +4,9 @@
 
 Peer: `@opentelemetry/api` ^1.9.
 
+## First release: 0.1.0
+
+- `withTracing(registry)`: one `trpc-mcp.tool.call` span per call. Pass the traced registry to an adapter's `registry` option to trace its MCP or AI SDK calls.
+- Durable tasks (experimental in `@trpc-mcp/core`) are traced when a worker's registry is wrapped too.
+
 Docs: see the repository README and API.md.

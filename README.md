@@ -190,6 +190,18 @@ The chat uses a scripted model by default (no key, no network). Set `ANTHROPIC_A
 | `@trpc-mcp/otel` | OpenTelemetry spans for tool calls (API only) |
 | `@trpc-mcp/tasks-bullmq` | Restart-safe durable tasks: Redis task store + BullMQ executor |
 
+## First release: 0.1.0
+
+The five packages are released together, all at 0.1.0. This section is the release note for 0.1.0; the changelogs start with the next release.
+
+- `@trpc-mcp/core`: the tool registry. Only procedures with `meta.mcp.expose: true` become tools. Inputs and outputs get JSON Schemas from Zod 3 or 4, a `policy` hook runs on every list and call, and errors are sanitized. Calls go through `createCaller`, with progress, cancellation and timeouts. `mcpProcedure` and `callTool` give typed tool names.
+- `@trpc-mcp/mcp`: MCP servers over stdio (`serveStdio`) and stateless Streamable HTTP (`createHttpHandler`), for 2025-era and 2026-07-28 clients.
+- `@trpc-mcp/ai-sdk`: `toAiSdkTools`, the same tools as an AI SDK 7 `ToolSet`.
+- `@trpc-mcp/otel`: `withTracing`, one OpenTelemetry span per tool call.
+- `@trpc-mcp/tasks-bullmq`: a Redis task store and a BullMQ executor, so durable tasks survive restarts.
+
+**Durable tasks are experimental.** That covers `meta.mcp.task`, the task types, stores, executors, runner and reconciler in `@trpc-mcp/core`, the `tasks` option of `@trpc-mcp/mcp`, and all of `@trpc-mcp/tasks-bullmq`. They follow the MCP SDK's Tasks extension, which is experimental in SDK 2.6.0, and may change in a minor release. Before 1.0, any minor release may include breaking changes.
+
 ## Key design choices
 
 1. **Calls go through `createCaller`.** Your tRPC middleware, auth, and validation are the only permission system.
