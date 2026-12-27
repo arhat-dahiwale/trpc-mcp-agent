@@ -1,14 +1,19 @@
-# Changesets release flow with npm provenance. Runs on pushes to main only.
+# Changesets release flow. Runs on pushes to main only.
 #
 # With pending changesets it opens or refreshes a "Version packages" pull request;
-# merging that pull request publishes the bumped packages to npm with provenance.
+# merging that pull request publishes the bumped packages. With no pending changesets
+# it publishes every package version that is not on npm yet. The first release (all
+# five packages at 0.1.0) works that way: .changeset/ holds no changesets, so the
+# push that brings them to main publishes them.
 #
 # Nothing happens until npm credentials exist. Either:
-#   - add an NPM_TOKEN repository secret (an npm automation token for the @trpc-mcp
-#     scope; needed for the first publish, because trusted publishing can only be set
-#     up for packages that already exist on npm), or
-#   - configure npm trusted publishing for each package and set the repository
-#     variable NPM_TRUSTED_PUBLISHING to "true".
+#   - add an NPM_TOKEN repository secret: an npm granular access token with read and
+#     write access to the @trpc-mcp scope and "Bypass 2FA" on. It is needed for the
+#     first publish, because trusted publishing can only be set up for packages that
+#     already exist on npm. npm plans to expire such tokens on 2027-02-28. Or:
+#   - configure npm trusted publishing for each package, allow direct publishing
+#     (`npm publish`) there, and set the repository variable NPM_TRUSTED_PUBLISHING
+#     to "true".
 # Without either, the "credentials" job prints a notice and the release job is skipped.
 # Before the first release, also review reports/run-1/API_REVIEW.md and freeze the API.
 name: Release

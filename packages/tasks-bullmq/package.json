@@ -1,6 +1,6 @@
 {
   "name": "@trpc-mcp/tasks-bullmq",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Durable task store (Redis) and executor (BullMQ) for @trpc-mcp/core: tasks survive server and worker restarts.",
   "keywords": [
     "trpc",
