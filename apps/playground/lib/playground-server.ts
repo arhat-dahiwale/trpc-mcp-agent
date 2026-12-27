@@ -11,7 +11,7 @@ export type RequestHandler = (req: IncomingMessage, res: ServerResponse) => Prom
  *
  * WebSocket upgrades: Next adds its own `upgrade` listener to this server on
  * the first request (`setupWebSocketHandler` in next/dist/server/next.js,
- * 16.1.1). The listener below is registered first, so its header rewrite
+ * 16.5.3). The listener below is registered first, so its header rewrite
  * runs before Next proxies the upgrade.
  */
 export function createPlaygroundServer(handle: RequestHandler): Server {
