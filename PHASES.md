@@ -136,7 +136,7 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 - [x] Bundle size and treeshaking check (core 6.60 KB min+gzip after run 3, 6.23 KB in run 1, vs 15 KB limit; `pnpm size`)
 - [x] Peer dependency range verification matrix (`pnpm peer-matrix`: zod 3/4, tRPC 11.37, ai 7.1, bullmq 6.7; all pass)
 - [x] Changesets release PR flow (.github/workflows/release.yml, written, not run)
-- [ ] Publish with provenance (workflow ready; pack + publish --dry-run pass for all 5 packages; human publishes. Since the run-4 follow-up there are no pending changesets, so merging to `main` with `NPM_TOKEN` set publishes all five at 0.1.0; whether pnpm 12 attaches provenance is only testable by publishing)
+- [ ] Publish with provenance (workflow ready; pack + publish --dry-run pass for all 5 packages; human publishes. Since the run-4 follow-up there are no pending changesets, so merging to `main` with `NPM_TOKEN` set publishes all five at 0.1.0. Since the second follow-up, `release.yml` requests provenance with `PNPM_CONFIG_PROVENANCE`, the setting pnpm 12 reads; signing is only testable by publishing)
 - [ ] Announce (GitHub release, MCP and tRPC communities) - draft in docs/ANNOUNCE.md; human posts
 
 ## Hardening (run 2, before release)
@@ -180,6 +180,14 @@ Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md#follow-up-ru
 - [x] 1. Next.js 16.5.3 in the playground, landing page and docs site (S15 fixed there; `examples/http-next` still pins 16.1.1); the S16 fix re-checked on 16.5.3
 - [x] 2. First release as 0.1.0: the 16 pending changesets deleted, `@trpc-mcp/tasks-bullmq` at 0.1.0, a first-release section in the root and package READMEs; a merge to `main` with no pending changesets publishes the five packages (changesets action and CLI sources, `changeset publish-plan`; `release.yml` changed in its header comment only)
 - [x] 3. All checks uncached (307 tests, 0 skipped), smoke:tarballs 14/14, Playwright 6/6 on the rebuilt compose stack, gitleaks clean, pushed, CI green on the first try (12 jobs)
+
+## Release preparation, second follow-up (run 4, 2026-12-28)
+Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md#second-follow-up-run).
+- [x] 1. Provenance: `release.yml` sets `PNPM_CONFIG_PROVENANCE`, which pnpm 12 reads (docs, installed help, source at v12.31.0); `NPM_CONFIG_PROVENANCE` and `publishConfig.provenance` were ignored. Local dry runs pass with it; a dry run never signs, so the first publish is the first test of signing
+- [x] 2. pnpm 12.31.0 in `packageManager`, which CI, `ci:linux` and the Dockerfile read
+- [x] 3. Next.js 16.5.3 in `examples/http-next` (S15 fixed), hono 4.13.28, cross-spawn 7.1.2; `pnpm audit --prod` down to 1 moderate (semver through bullmq)
+- [x] 4. Landing footer fixed; corrected PR #2 description written into the report (no signed-in GitHub access to edit it)
+- [x] 5. All checks uncached (307 tests, 0 skipped), smoke:tarballs 14/14, `ci:linux` on Node 22, 24 and 26, Playwright 6/6, gitleaks clean, pushed, CI green on the first try (12 jobs)
 
 ## Backlog
 - tRPC subscriptions

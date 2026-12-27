@@ -2,7 +2,7 @@
 
 Unattended release-preparation run, 2026-12-22. Branch `overnight/release-prep`, created from `overnight/final` at `581a5a3`. This run pushed only that branch to origin and opened the draft pull request [#2](https://github.com/arhat-dahiwale/trpc-mcp-agent/pull/2) to `main`, which is not merged. `main` is unchanged at `217dca8`. Nothing was published, tagged or released, and `release.yml` never ran (it is not on the default branch). The decisions made without asking are listed in LOGS.md, Session 17. No task failed three times, so none is marked blocked.
 
-> A follow-up run on 2026-12-27/28 moved the three Next.js apps to 16.5.3 and set up the first release as 0.1.0 with no pending changesets. See [Follow-up run](#follow-up-run). Its [list of what a human must still do](#what-a-human-must-still-do-now) replaces the one at the end of the original report.
+> Two follow-up runs on 2026-12-27/28. The [first](#follow-up-run) moved the three Next.js apps to 16.5.3 and set up the first release as 0.1.0 with no pending changesets. The [second](#second-follow-up-run) made `release.yml` request provenance the way pnpm 12 reads it, pinned pnpm 12.31.0, cleared the remaining Next, hono and cross-spawn advisories and fixed the landing footer. The second run's [list of what a human must still do](#what-a-human-must-still-do-after-the-second-follow-up) replaces the earlier lists.
 
 - Branch: https://github.com/arhat-dahiwale/trpc-mcp-agent/tree/overnight/release-prep
 - Pull request: https://github.com/arhat-dahiwale/trpc-mcp-agent/pull/2 (draft, open, base `main`)
@@ -320,7 +320,7 @@ The job logs were not read, so per-job test counts are not recorded here. Readin
 
 ### What a human must still do now
 
-This list replaces the one at the end of the original report.
+This list replaced the one at the end of the original report; the [second follow-up's list](#what-a-human-must-still-do-after-the-second-follow-up) replaces both.
 
 1. **Review PR #2 and decide when to release.** Merging it publishes 0.1.0 as soon as `NPM_TOKEN` exists; no version pull request comes first. PR #2 is still a draft. Its description is out of date: the section "Breaking changes for the first release (pre-1.0 minors, each with a changeset)" no longer applies, and this run had no signed-in GitHub access to edit it. Consider a branch protection rule for `main` that requires the CI checks.
 2. **Set up npm:**
@@ -340,3 +340,176 @@ This list replaces the one at the end of the original report.
    - still open from before: the global task cap, S12, S13 and `maxRequestBodySize`.
 6. **Landing page:** its footer says "pre-alpha — the API may change before 0.1.0". Change it once 0.1.0 is out.
 7. **Still open from the old list:** the copyright holder (item 6), the repository's security settings (item 7), the candidates for human review (item 8), the manual items (item 9), widening the MCP SDK range (item 10), the old remote branch (item 11) and disk space (item 12).
+
+## Second follow-up run
+
+Unattended, 2026-12-28, on `overnight/release-prep` from `c4b5574`, under the same rules and hard limits; never publish, tag or merge. This run pushed four commits, then this report. PR #2 is still a draft, `main` is unchanged at `217dca8`, and nothing was published, tagged or released. The decisions made without asking are in LOGS.md, Session 20. No task failed.
+
+| Task | Status | Commit | Verified |
+|---|---|---|---|
+| 1. Provenance: use the setting pnpm honours | done: `PNPM_CONFIG_PROVENANCE: "true"` replaces `NPM_CONFIG_PROVENANCE` | 6a3346f | pnpm docs, installed help and changelog, pnpm's source at v12.31.0, local dry runs ([details](#1-provenance)) |
+| 2. pnpm 12.31.0 | done | e00f7e8 | Every check below ran on 12.31.0, including `ci:linux` and the Docker build |
+| 3. Next in `examples/http-next`, hono, cross-spawn | done | d236754 | `pnpm audit --prod`: 1 moderate advisory left, down from 58 |
+| 4a. Landing page footer | done | 027d0a4 | The built page shows the new line; landing tests 10/10 |
+| 4b. PR #2 description | text below, to paste | this commit | Not edited: no signed-in GitHub access |
+| 5. All checks, E2E, push, CI | done, CI green on the first try | this commit records it | [Checks in the second follow-up](#checks-in-the-second-follow-up) |
+
+### 1. Provenance
+
+What pnpm 12 reads, from four sources:
+
+- **Docs.** pnpm.io/cli/publish names three ways to ask for provenance: the `--provenance` flag; the `provenance` setting in `pnpm-workspace.yaml` or the global `config.yaml`; and `PNPM_CONFIG_PROVENANCE`, which overrides the config files. The flag overrides both. When nothing is set, trusted publishing decides, and under trusted publishing pnpm adds provenance to a public package from a public repository. pnpm.io/settings: settings come from the command line, environment variables and `pnpm-workspace.yaml`; `.npmrc` is read only for auth, registry, TLS, proxy and local-address settings.
+- **Installed help.** `pnpm publish --help` (12.8.1 and 12.31.0) lists only `--provenance`: "Generate a provenance attestation for the published package". It says nothing about `publishConfig` or environment variables.
+- **Installed changelog** (12.31.0). 12.11.0 added `--no-provenance`, `--provenance=false` and `provenance: false` in `pnpm-workspace.yaml`. No entry mentions `NPM_CONFIG_PROVENANCE` or `publishConfig.provenance`.
+- **Source at v12.31.0.** `pnpm/crates/config/src/env_overlay.rs` reads `PNPM_CONFIG_*` and `pnpm_config_*` only. Its header says pnpm does not read `npm_config_*` or `NPM_CONFIG_*`, except `NPM_CONFIG_WORKSPACE_DIR` and `userconfig`. It reads `provenance` from `PNPM_CONFIG_PROVENANCE` as JSON. In `pnpm/crates/cli/src/cli_args/publish/options.rs`, `--provenance` gives true, `--no-provenance` gives false, and otherwise the `provenance` setting decides; unset "leaves the decision to the OIDC flow". Nothing reads `publishConfig.provenance`.
+
+So the old `NPM_CONFIG_PROVENANCE` in `release.yml` and the packages' `publishConfig.provenance` asked for nothing. Publishing with `NPM_TOKEN` is not trusted publishing, so 0.1.0 would have gone out without provenance. `release.yml` now sets `PNPM_CONFIG_PROVENANCE: "true"` in the publish step and keeps `id-token: write`. Its setup-node comment no longer says npm publishes. The flag could not be used, because Changesets builds the `pnpm publish` command itself. `provenance: true` in `pnpm-workspace.yaml` was not used either, because then every local publish would try to sign.
+
+The local dry runs used pnpm 12.31.0 (`pnpm publish --dry-run`). Exactly what they show:
+
+1. **The release step's publish command works with the setting.** In each of the five package directories, I ran the command Changesets runs (`pnpm publish --dry-run --json --access public --tag latest --no-git-checks`). The environment had `PNPM_CONFIG_PROVENANCE=true` and a token in an `.npmrc` named by `NPM_CONFIG_USERCONFIG`, as setup-node writes it. All five exited 0, each with JSON for `@trpc-mcp/<name>@0.1.0` and 9 files.
+2. **The release job's credential path.** I repeated that inside a simulated GitHub Actions job with `id-token: write`. `GITHUB_ACTIONS` was set, and `ACTIONS_ID_TOKEN_REQUEST_URL` pointed at a local fake server. The registry was local too, so nothing could reach npm or Sigstore. pnpm first asked the OIDC endpoint for a trusted-publishing token (`audience=npm:<registry host>`). The fake server refused, pnpm logged "Skipped OIDC: ERR_PNPM_ID_TOKEN_GITHUB_INVALID_RESPONSE", fell back to the token and skipped the upload ("Skip publishing ... (dry run)"). That is the path the release job takes with `NPM_TOKEN`.
+3. **A dry run never signs provenance.** I published a throwaway package five ways: with no setting, with `--provenance`, with `PNPM_CONFIG_PROVENANCE=true`, with `NPM_CONFIG_PROVENANCE=true`, and with `publishConfig.provenance: true`. The output and the requests were the same every time: one trusted-publishing token request, no `audience=sigstore` request, exit 0. So no dry run can show which setting pnpm honours.
+4. **A dry run does show whether pnpm parses a setting.** `provenance: not-a-boolean` in `pnpm-workspace.yaml` fails with `ERR_PNPM_INVALID_SETTING` ("invalid boolean"), and the same value in `publishConfig.provenance` passes silently, because nothing reads it. For environment variables the test proves nothing: `json_field!` drops a value that is not JSON, so `PNPM_CONFIG_PROVENANCE=not-a-boolean` and `NPM_CONFIG_PROVENANCE=not-a-boolean` both pass. That `PNPM_CONFIG_PROVENANCE` is read rests on the docs and the source above.
+
+Still untested: signing itself. The first real publish tests it, and each npm package page then shows whether a provenance statement exists. If signing fails, the publish step fails. Re-running the Release run is safe, because Changesets skips versions already on npm.
+
+### 2. pnpm 12.31.0
+
+- 12.31.0 is the latest 12.x (published 2026-12-25). The GitHub advisory database lists two entries for 12.8.1 (the critical GHSA-jg5c-8mvg-5wph and a duplicate of it) and none for 12.10.0, 12.30.1 or 12.31.0.
+- Only `packageManager` holds the version. These read it:
+  - `pnpm/action-setup` in both workflows;
+  - `scripts/ci-linux.mjs`, which runs `npm install -g pnpm@<that version>`;
+  - `docker/demo.Dockerfile`, through corepack;
+  - pnpm on this machine, which switched to 12.31.0 inside the repo, while the global install outside it stays 12.8.1.
+- The docs name no version (CONTRIBUTING says "the version in `packageManager`"), so no doc changed.
+- Seen in use:
+  - the local checks: pnpm 12.31.0;
+  - the `ci:linux` containers: "env: node v22.24.0, pnpm 12.31.0", and the same for 24 and 26;
+  - the Docker build: corepack downloaded `pnpm-12.31.0.tgz`, the install ended "Done in 45.5s using pnpm v12.31.0", and `pnpm --version` in the image prints 12.31.0.
+  - CI's version cannot be seen without the job logs; `pnpm/action-setup` reads `packageManager`.
+- The lockfile: pnpm 12.31.0 rewrote only its first YAML document, `packageManagerDependencies` (pnpm 12.31.0 and its native binaries with their integrity hashes). The dependency graph did not change.
+- New with this pnpm: every install prints "Packages awaiting approval: @trpc/server skills". That is pnpm's approval of agent skills shipped inside packages (12.18.0). It is informational: installs exit 0, also with `CI=true`. Nothing was approved.
+
+### 3. Advisories
+
+- `examples/http-next`: `next` 16.5.3 (exact pin, like the apps). The last copy of 16.1.1 has left the lockfile, together with `postcss` 8.4.31 and `sharp` 0.34.5. pnpm now resolves the optional `next` peer of `@trpc/server` and Better Auth to 16.5.3. Its 4 tests pass.
+- `examples/http-hono`: `hono` `^4.13.28` (was `^4.10.9`, resolved to 4.13.16). 4.13.26 is the first fixed release and 4.13.28 the latest 4.x; hono 5 was not taken, because it is a major. Its 5 tests pass.
+- `cross-spawn` 7.1.2 (was 7.0.6) is a lockfile change only. Every dependent accepts it: `cross-env` 7.0.3 (`^7.0.1`), `@ai-sdk/mcp` 2.0.89 (`^7.0.6`), `@modelcontextprotocol/client` 2.6.0 (`^7.0.5`) and `eslint` 9.39.5 (`^7.0.6`). 8.0.0 was not taken: it is outside their ranges.
+- `pnpm audit --prod` now finds one moderate advisory, down from 6 critical, 22 high, 25 moderate and 5 low:
+
+| Advisory | Severity | Version | Path | Fixed in |
+|---|---|---|---|---|
+| node-semver ReDoS in range parsing | moderate | semver 7.8.5 | `bullmq` in `examples/backend` and `examples/bullmq-jobs` | 7.8.6 |
+
+- `pnpm audit` with dev dependencies, recorded for the first time: 1 critical and 4 moderate, all in development tooling:
+
+| Advisory | Severity | Version | Path | Fixed in |
+|---|---|---|---|---|
+| Vite: a dev server exposed on the network permits remote code execution | critical | vite 8.3.5 | `vitest`, the test runner | 8.3.7 |
+| esbuild's dev server answers requests from any website | moderate | esbuild 0.18.20 | `drizzle-kit` and `@esbuild-kit` in `examples/backend` | 0.25.0 |
+| minimatch: denial of service through globparts; `minimatch.escape()` | moderate (2) | minimatch 10.2.6 | `typescript-eslint` | 11.0.1, 11.0.8 |
+| node-semver ReDoS | moderate | semver 7.8.5 | `@changesets/cli`, `bullmq` | 7.8.6 |
+
+None of them reach the published packages. They were not fixed because they are outside this brief. I did not check whether the dependents' ranges allow the fixed versions of `semver` and `vite`. `minimatch` 11 needs a newer `typescript-eslint`, and the old `esbuild` comes with `drizzle-kit`'s `@esbuild-kit` loader.
+
+### 4. The landing footer and PR #2
+
+- The footer said "pre-alpha — the API may change before 0.1.0". It now says "Before 1.0, any minor release may change the API.", as the README's first-release section does. The "pre-alpha" chip next to the logo stays, like the README's status line.
+- PR #2 was not edited. Editing its description needs a signed-in GitHub request. In the previous run, using the stored GitHub credential for one was blocked, so this run did not try. Here is the corrected description to paste. It replaces the whole text, including the stale "Breaking changes for the first release (pre-1.0 minors, each with a changeset)" section:
+
+````markdown
+**Draft: merge only when you are ready to release.** Merging this into `main` publishes all five packages to npm as 0.1.0 as soon as the `NPM_TOKEN` secret exists. There are no pending changesets, so no "Version packages" pull request comes first. An unattended agent run opened this PR; the open decisions are in `reports/run-4/OVERNIGHT.md`, in the latest "What a human must still do" list.
+
+## What this contains
+
+Everything since `main` (217dca8, session 3): four agent runs and two follow-ups, each with a report in `reports/`.
+
+- **MCP SDK v2** (`@modelcontextprotocol/server` ~2.6.0), serving both the 2025 protocol era and the 2026-07-28 revision over stdio and Streamable HTTP.
+- **Durable tasks** (experimental): MCP Tasks extension support in core and mcp, and the new package `@trpc-mcp/tasks-bullmq` (Redis task store and BullMQ executor) that survives server and worker restarts, with a per-caller task quota.
+- **Demo**: an Express + Better Auth + Drizzle backend, a Next.js playground with role-based tool visibility, chat and live task progress, a docs site, and Docker Compose with an observability profile.
+- **Hardening** (run 2): API review fixes, a security review with 28 negative tests, `pnpm ci:linux` (every check in Linux containers) and `pnpm smoke:tarballs` (the packed packages in a clean project, running the README).
+- **Release preparation** (run 4): the demo's sign-in rate limit can no longer be bypassed with a spoofed `X-Forwarded-For` (S16); Node 22, 24 and 26 tested; a secret scan; unused dependencies removed; LICENSE, SECURITY.md, CODE_OF_CONDUCT.md, SUPPORT.md, templates, CODEOWNERS and Dependabot; npm metadata; private vulnerability reporting; CI on every branch; `release.yml` on `main` only.
+- **Follow-ups** (2026-12-27/28):
+  - Next.js 16.5.3 in the playground, landing page, docs site and `examples/http-next` (S15).
+  - The first release is 0.1.0: no pending changesets, `@trpc-mcp/tasks-bullmq` at 0.1.0, and a "First release: 0.1.0" section in every README.
+  - `release.yml` requests provenance with `PNPM_CONFIG_PROVENANCE`; pnpm 12 ignores `NPM_CONFIG_PROVENANCE` and `publishConfig.provenance`.
+  - pnpm 12.31.0 (12.8.1 has a critical advisory), hono 4.13.28 and cross-spawn 7.1.2.
+
+## First release: 0.1.0
+
+All five packages go out together as 0.1.0, their first version on npm, so no npm user is affected by the API changes below. The root README's "First release: 0.1.0" section is the release note. Durable tasks are experimental and may change in a minor release: `meta.mcp.task`, the task stores, executors, runner and reconciler in core, the `tasks` option of `@trpc-mcp/mcp`, and all of `@trpc-mcp/tasks-bullmq`. Before 1.0, any minor release may include breaking changes.
+
+Changes from the code on `main` today, for anyone who used it from git:
+
+- `engines.node` is `>=22`.
+- `createHttpHandler` requires `auth: "custom" | "none"`.
+- `ToolCallResult` is a union discriminated on `ok`.
+- `ToolErrorCode` gains `"TOO_MANY_REQUESTS"`.
+- `meta.mcp.longRunning` is removed, and `introspectRouter` is no longer exported.
+- Task creation fails beyond 10 working tasks per caller unless `maxActiveTasksPerPrincipal` is raised.
+
+## Checks
+
+| Check | Result |
+|---|---|
+| typecheck, lint, test, build, check:publish (uncached; Windows, Node 24.2, pnpm 12.31.0) | all pass; 307 tests, 0 skipped |
+| `pnpm ci:linux` (node:22, node:24, node:26, pnpm 12.31.0, fresh Redis and Postgres) | all six steps pass; 307 tests, 0 skipped on each |
+| `pnpm smoke:tarballs` | 14/14 |
+| Playwright E2E against `docker compose up --build` | 6 passed, 0 skipped |
+| CI on GitHub Actions (Node 22, 24, 26 and the Zod 3 tests) | all 12 jobs pass |
+| `pnpm audit --prod` | 1 moderate advisory (semver 7.8.5 through bullmq in the demo backend); none in the published packages |
+
+Nothing is published, tagged or released until this is merged into `main` with npm credentials configured.
+````
+
+### Checks in the second follow-up
+
+Local checks on 027d0a4, Windows, Node 24.2.0, pnpm 12.31.0, `CI=true`, Redis on 6399 and Postgres on 5439:
+
+| Check | Result |
+|---|---|
+| `turbo run typecheck --force --continue` | 21/21, 0 cached |
+| `turbo run lint --force --continue` and `prettier --check .` | 16/16, 0 cached; prettier clean |
+| `turbo run test --force --continue` | 19/19, 0 cached; 307 passed, 0 failed, 0 skipped; type tests: no errors |
+| `turbo run build --force --continue` | 8/8, 0 cached |
+| `turbo run check:publish --force --continue` | 13/13; publint "All good!" and attw "No problems found" for all five packages |
+| `pnpm smoke:tarballs` | 14/14 (resolved @trpc/server 11.37.2, ai 7.1.20, bullmq 6.9.2, ioredis 5.11.1, zod 4.6.7, MCP SDK 2.6.0) |
+| `pnpm ci:linux` | node:22 22.24.0, node:24 24.24.0 and node:26 26.15.1, each with pnpm 12.31.0: all six steps pass, 307 passed and 0 skipped on each (529 s) |
+| `docker compose build` and `up -d` | 207 s; corepack fetched pnpm 12.31.0; the images hold `next` 16.5.3, `cross-spawn` 7.1.2, `hono` 4.13.28 and `sharp` 0.35.6 |
+| Playwright E2E | 6 passed, 0 failed, 0 skipped (1.3 min); the 5 sessions it created recorded `172.26.0.1`, the gateway |
+| `docker compose down` | Containers and network removed; volumes kept |
+| gitleaks 8.30.1, before the push | No leaks in the 4 new commits, in all refs (81 commits) or in the 298 tracked and untracked files |
+
+CI on GitHub Actions for 027d0a4: push run [52166728206](https://github.com/arhat-dahiwale/trpc-mcp-agent/actions/runs/52166728206) and pull-request run [52166736270](https://github.com/arhat-dahiwale/trpc-mcp-agent/actions/runs/52166736270), both `success` on the first try. All 12 jobs passed and every step succeeded: Checks on Node 22, 24 and 26 in 113 to 142 s, and the zod 3 tests in 56 to 67 s. The job logs were not read, for the same reason as in the first follow-up. The commit that adds this section starts one more pair of runs.
+
+### Left on this machine after the second follow-up
+
+- The images `trpc-mcp-demo-backend` and `trpc-mcp-demo-playground`, rebuilt again; the volumes `trpc-mcp-demo_pgdata`, `trpc-mcp-demo_redisdata` and `trpc-mcp-ci-pnpm-store` are kept.
+- The local test containers `trpc-mcp-redis` and `trpc-mcp-postgres`, stopped again.
+- pnpm 12.31.0 in pnpm's own store (`%LOCALAPPDATA%\pnpm\package-manager-store`), where pnpm put it when it switched versions. The global pnpm is still 12.8.1.
+- Logs in the temp directory (`run4c-*.log`, and the `ci:linux` logs in `trpc-mcp-ci-9wA3C4`). The probe files are deleted. Their folder, `run4c-prov`, is empty but stays until the editor's terminal that last ran in it closes. No servers or watchers are left running.
+
+### What a human must still do after the second follow-up
+
+This list replaces the earlier ones.
+
+1. **Review PR #2 and decide when to release.** Paste the description above. Merging publishes 0.1.0 as soon as `NPM_TOKEN` exists; no version pull request comes first. Consider a branch protection rule for `main` that requires the CI checks.
+2. **Set up npm:**
+   - Create the `@trpc-mcp` org.
+   - Create a granular access token with read and write access to the `@trpc-mcp` scope and "Bypass 2FA" on. Access to the organization alone cannot publish.
+   - Add the token as the `NPM_TOKEN` repository secret.
+   - npm plans to expire such tokens on 2027-02-28. After the first release, set up trusted publishing for each package and allow `npm publish` there; the first publish through it must happen within 2 days. Then set `NPM_TRUSTED_PUBLISHING=true`, check that a release works without the token, and delete the token.
+3. **After the release:**
+   - install the packages in an empty folder and run the README quickstart;
+   - check each npm page for a provenance statement, the first real test of signing;
+   - write GitHub releases from the tags if you want them.
+4. **Approve or change the freeze list** in [API_REVIEW.md](../run-1/API_REVIEW.md).
+5. **Security:**
+   - the remaining audit items: `semver` 7.8.5 through `bullmq`, plus the dev-only `vite`, `esbuild`, `minimatch` and `semver`;
+   - still open: the global task cap, S12, S13 and `maxRequestBodySize`.
+6. **Small decisions:**
+   - whether to approve "@trpc/server skills" (pnpm asks on every install);
+   - whether to keep `publishConfig.provenance: true` in the five packages. pnpm ignores it, and npm would honour it if someone published with npm.
+   - the global pnpm on this machine is still 12.8.1, which has the critical advisory; inside this repo pnpm already switches to 12.31.0.
+7. **Still open from the first list:** the copyright holder (item 6), the repository's security settings (item 7), the candidates for human review (item 8), the manual items (item 9), widening the MCP SDK range (item 10), the old remote branch (item 11) and disk space (item 12).
