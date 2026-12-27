@@ -2,6 +2,8 @@
 
 Unattended release-preparation run, 2026-12-22. Branch `overnight/release-prep`, created from `overnight/final` at `581a5a3`. This run pushed only that branch to origin and opened the draft pull request [#2](https://github.com/arhat-dahiwale/trpc-mcp-agent/pull/2) to `main`, which is not merged. `main` is unchanged at `217dca8`. Nothing was published, tagged or released, and `release.yml` never ran (it is not on the default branch). The decisions made without asking are listed in LOGS.md, Session 17. No task failed three times, so none is marked blocked.
 
+> A follow-up run on 2026-12-27/28 moved the three Next.js apps to 16.5.3 and set up the first release as 0.1.0 with no pending changesets. See [Follow-up run](#follow-up-run). Its [list of what a human must still do](#what-a-human-must-still-do-now) replaces the one at the end of the original report.
+
 - Branch: https://github.com/arhat-dahiwale/trpc-mcp-agent/tree/overnight/release-prep
 - Pull request: https://github.com/arhat-dahiwale/trpc-mcp-agent/pull/2 (draft, open, base `main`)
 - Last CI runs before this report's commit, both on `8eb338c` and both successful: push [50960401996](https://github.com/arhat-dahiwale/trpc-mcp-agent/actions/runs/50960401996), pull request [50960409908](https://github.com/arhat-dahiwale/trpc-mcp-agent/actions/runs/50960409908). The commit that adds this report starts one more pair of runs, which this file cannot record.
@@ -227,3 +229,114 @@ The total is 307 (301 in run 3; the playground gained 6). No test was skipped in
     - `docker image rm node:20 zricethezav/gitleaks:latest zricethezav/gitleaks:v8.30.1 rhysd/actionlint:latest`;
     - `docker image rm trpc-mcp-demo-backend trpc-mcp-demo-playground`;
     - to delete the demo data too, `docker volume rm trpc-mcp-demo_pgdata trpc-mcp-demo_redisdata`.
+
+## Follow-up run
+
+Unattended, 2026-12-27/28, on `overnight/release-prep` from `2b9724d`. The brief kept run 4's autonomy rules and hard limits and added one permission: delete the pending changesets and edit package versions. It also said never to publish, tag or merge. This run pushed four commits to the branch and nothing else. PR #2 is still a draft, `main` is unchanged at `217dca8`, and nothing was published, tagged or released. The decisions made without asking are in LOGS.md, Session 19. No task failed, so none is marked blocked.
+
+| Task | Status | Commit | Verified |
+|---|---|---|---|
+| 0. Commit the session-18 readiness check | done | 84ac034 | LOGS.md only |
+| 1. Next.js 16.5.3 in the playground, landing page and docs site | done | afdaee7 | The three apps' typecheck, lint, tests and builds; a header probe against an echo backend; Playwright 6/6 on the rebuilt compose stack |
+| 2a. First release as 0.1.0: 16 changesets deleted, tasks-bullmq 0.0.0 to 0.1.0 | done | 783e9da | `pnpm changeset publish-plan`: the five packages at 0.1.0 under `latest` |
+| 2b. A first-release section in the root README and the five package READMEs | done | 8301ce3 | Landing tests, which read the README, 10/10; smoke:tarballs 14/14 |
+| 2c. Does a merge to `main` with no pending changesets publish? | yes; no functional change to the workflow | 783e9da (header comment only) | [The release path](#the-release-path) |
+| 3. All checks, E2E, push, CI | done, CI green on the first try | this commit records it | [Checks in the follow-up](#checks-in-the-follow-up) |
+
+### 1. Next.js 16.5.3
+
+- Version: 16.5.3, the latest 16.x on npm (published 2026-12-17). 16.6 exists only as a canary and there is no 17.x. The GitHub advisory database lists 45 advisories for `next@16.1.1` and none for 16.4.5 or 16.5.3.
+- No breakage to fix. `next build` (Turbopack) passes for all three apps without warnings, and their typecheck, lint and tests pass. Two comments that name the verified Next version changed (`apps/playground/server.ts`, `lib/playground-server.ts`).
+- The S16 fix still works. Next 16.5 proxies rewrites with `httpxy` instead of its bundled `http-proxy`, with the same options as before: `changeOrigin`, `ignorePath`, `ws`, and only `x-forwarded-host` added. `xfwd` stays off and request headers are copied, so the playground server's value is the only `X-Forwarded-For` the backend sees. Checked three ways:
+  - An echo backend behind the production server and the development server. With no header, a spoofed value, a spoofed list plus `Forwarded` and `X-Real-IP`, and three rotated values, the backend received `x-forwarded-for: ::ffff:127.0.0.1` every time and never `Forwarded` or `X-Real-IP`.
+  - The Playwright rate-limit test on the rebuilt compose stack passed.
+  - The five sessions the E2E run created recorded `172.26.0.1`, the compose network's gateway and so the real peer. The backend logged no client-IP warning.
+- The playground no longer prints run 3's `DEP0060` warning, which came from the `http-proxy` copy that 16.5 no longer bundles.
+- Not changed, because the brief names the three apps only: `examples/http-next` still pins `next@16.1.1`. pnpm also resolves that copy as the optional `next` peer of `@trpc/server` and Better Auth in the other workspace packages. So `pnpm audit --prod` still reports the same 45 Next advisories, plus `postcss` 8.4.31 and `sharp` 0.34.5, which come with that Next. None of their paths go through `apps/*`. Upgrading `examples/http-next` is a one-line change that would clear them.
+- `pnpm audit --prod` also reports these, all outside this brief:
+  - `cross-spawn` 7.0.6 (critical: command injection on Windows when spawning batch files), via `@react-three/drei` and `cross-env` in the landing page, and via `@ai-sdk/react` and `@ai-sdk/mcp` in the playground;
+  - `hono` 4.13.16 (low) in `examples/http-hono`;
+  - `semver` 7.8.5 (moderate), via `bullmq` in the demo backend and via Next's `sharp`;
+  - `pnpm` 12.8.1 itself (critical: a path traversal out of the global virtual store, fixed in 12.10.0). That is the version `packageManager` pins and CI uses.
+  - Totals: 6 critical, 22 high, 25 moderate, 5 low.
+
+### 2. First release as 0.1.0
+
+- All 16 pending changesets are deleted; `.changeset/README.md` and `config.json` stay. `@trpc-mcp/tasks-bullmq` is now 0.1.0, like the other four. The lockfile did not change, and `pnpm install --frozen-lockfile` passes.
+- `pnpm changeset publish-plan` uses Changesets CLI 3.0.3 and pnpm 12.8.1, the versions CI uses. It found none of the five packages on npm. It plans `@trpc-mcp/core@0.1.0` first, then `ai-sdk`, `mcp`, `otel` and `tasks-bullmq`, all at 0.1.0 under `latest`.
+- `pnpm changeset status` now exits 1 with "Some packages have been changed but no changesets were found". That is expected without changesets, and no workflow runs it. Changes after 0.1.0 need changesets again.
+- The root README and each package README have a "First release: 0.1.0" section. It says what 0.1.0 includes and marks the durable-task APIs and all of `@trpc-mcp/tasks-bullmq` experimental. The sections are prose only, because `smoke:tarballs` and the landing tests read the root README's code blocks, packages table and quickstart.
+- No changeset was added for the README changes, although AGENTS.md asks for one for public changes: any changeset would bump the first release past 0.1.0.
+- No package has a `CHANGELOG.md`, so 0.1.0 ships without one. The root README section is its release note. The changelogs start with the next release.
+
+### The release path
+
+Merging PR #2 into `main` publishes the five packages at 0.1.0, as soon as an `NPM_TOKEN` secret exists. Each step was read in the source at the pinned version:
+
+1. **Trigger.** `release.yml` runs on pushes to `main` only. Its `credentials` job runs only for `refs/heads/main` in this repository and sets `configured=true` when `NPM_TOKEN` is set or `NPM_TRUSTED_PUBLISHING` is `true`. The release job checks the ref again. There is no `pull_request`, tag or `workflow_dispatch` trigger, so no other branch can publish. The release job runs lint, typecheck, build, check:publish and the bundle-size check before it publishes.
+2. **No version pull request.** In changesets/action v2.2.0 (`src/index.ts` at the pinned SHA `8e7ff653`), no changesets plus a `publish-script` means: log "No changesets found. Attempting to publish any unpublished packages to npm" and run the script. `.changeset/README.md` is not a changeset: `@changesets/read` skips it, and reading the folder returns 0 changesets.
+3. **Publish.** `publish-script` is `pnpm release`, which runs `pnpm build && changeset publish`. Changesets CLI 3.0.3 publishes every non-private package whose version is not on the registry. It runs `pnpm publish --json --access public --tag latest --no-git-checks` in dependency order, and pnpm rewrites `workspace:*` to `0.1.0`.
+4. **Authentication.** setup-node v7.2.0 (`src/authutil.ts`) writes `$RUNNER_TEMP/.npmrc` with `//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}` and exports `NPM_CONFIG_USERCONFIG`. The release step sets `NODE_AUTH_TOKEN` from the secret. The v2 action writes no `.npmrc` of its own (v1 did). pnpm 12.8.1 reads that file: with a dummy token in such a file, `pnpm whoami` failed with "401 Unauthorized", which is an authenticated attempt, instead of "You must be logged in".
+5. **Tags and releases.** After publishing, the CLI creates annotated tags such as `@trpc-mcp/core@0.1.0`, and the action pushes them through the GitHub API. It creates no GitHub releases, because the action skips a package that has no `CHANGELOG.md`. A release can be written by hand from a tag; `docs/ANNOUNCE.md` has a draft.
+
+Changed: only the header comment of `release.yml` (the no-changeset path, the granular token npm now requires, the 2027-02-28 cutoff for such tokens) and the release bullet of `.changeset/README.md`. actionlint 1.7.12: no findings.
+
+What this means for the human: **the merge is the release.** No version pull request stands between merging PR #2 and npm. If the secret is added after the merge, re-running the skipped Release run, or the next push to `main`, publishes.
+
+Not verifiable without publishing:
+
+- **Provenance.** The workflow asks for it with `NPM_CONFIG_PROVENANCE` and each package's `publishConfig.provenance`. pnpm 12's documentation names only `--provenance`, the `provenance` setting and `PNPM_CONFIG_PROVENANCE`. A dry run outside CI exits 0 even with `--provenance`, so it shows nothing. 0.1.0 may therefore go out without a provenance statement; the npm package page shows whether it has one. Adding `PNPM_CONFIG_PROVENANCE: "true"` to the release step would request it the documented way. I did not add it: publishing does not need it, and only a real publish can test it.
+- **Trusted publishing.** Without `NPM_TOKEN`, `NODE_AUTH_TOKEN` is empty. Whether pnpm then falls back to OIDC is untested. This matters only after the first release.
+
+### Checks in the follow-up
+
+Local checks on the four commits (8301ce3), Windows, Node 24.2.0, `CI=true`, Redis on 6399 and Postgres on 5439:
+
+| Check | Result |
+|---|---|
+| `turbo run typecheck --force --continue` | 21/21, 0 cached |
+| `turbo run lint --force --continue` and `prettier --check .` | 16/16, 0 cached; prettier clean |
+| `turbo run test --force --continue` | 19/19, 0 cached; 307 passed, 0 failed, 0 skipped; type tests: no errors. The per-package counts match run 4's table |
+| `turbo run build --force --continue` | 8/8, 0 cached |
+| `turbo run check:publish --force --continue` | 13/13; publint "All good!" and attw "No problems found" for all five packages |
+| `pnpm smoke:tarballs` | 14/14, including `pack @trpc-mcp/tasks-bullmq@0.1.0` (resolved @trpc/server 11.37.2, ai 7.1.20, bullmq 6.9.2, ioredis 5.11.1, zod 4.6.7, MCP SDK 2.6.0) |
+| `docker compose up --build -d` | Both images rebuilt (255 s); the playground image has Next 16.5.3 |
+| Playwright E2E | 6 passed, 0 failed, 0 skipped (1.3 min), `retries: 0` |
+| `docker compose down` | Containers and network removed; volumes kept |
+| gitleaks 8.30.1, before the push | No leaks in all refs (76 commits), in the 4 new commits, or in the 298 tracked and untracked files |
+
+CI on GitHub Actions for 8301ce3: push run [52158602885](https://github.com/arhat-dahiwale/trpc-mcp-agent/actions/runs/52158602885) and pull-request run [52158608184](https://github.com/arhat-dahiwale/trpc-mcp-agent/actions/runs/52158608184), both `success` on the first try, with no fix cycle. All 12 jobs passed and every step succeeded:
+
+- Checks on Node 22, 24 and 26: install, typecheck, lint, test, build, check:publish and smoke:tarballs, in 117 to 158 s.
+- Tests with zod 3 on the same versions, in 64 to 74 s.
+
+The job logs were not read, so per-job test counts are not recorded here. Reading them needs a signed-in request, and using the stored GitHub credential for that was blocked in this session. The commit that adds this section starts one more pair of runs, which this file cannot record.
+
+### Left on this machine after the follow-up
+
+- The images `trpc-mcp-demo-backend` and `trpc-mcp-demo-playground`, rebuilt from this branch; they replace run 4's. The volumes `trpc-mcp-demo_pgdata` and `trpc-mcp-demo_redisdata` are kept, as before.
+- The local test containers `trpc-mcp-redis` and `trpc-mcp-postgres`, stopped again.
+- Logs in the temp directory (`run4b-*.log`). The probe folders are deleted, and no background processes are left.
+
+### What a human must still do now
+
+This list replaces the one at the end of the original report.
+
+1. **Review PR #2 and decide when to release.** Merging it publishes 0.1.0 as soon as `NPM_TOKEN` exists; no version pull request comes first. PR #2 is still a draft. Its description is out of date: the section "Breaking changes for the first release (pre-1.0 minors, each with a changeset)" no longer applies, and this run had no signed-in GitHub access to edit it. Consider a branch protection rule for `main` that requires the CI checks.
+2. **Set up npm:**
+   - Create the `@trpc-mcp` org.
+   - Create a granular access token with read and write access to the `@trpc-mcp` scope and "Bypass 2FA" on. Access to the organization alone cannot publish.
+   - Add the token as the `NPM_TOKEN` repository secret.
+   - npm plans to expire such tokens on 2027-02-28. After the first release, set up trusted publishing for each package and allow `npm publish` there; the first publish through it must happen within 2 days. Then set `NPM_TRUSTED_PUBLISHING=true`, check that a release works without the token, and delete the token.
+3. **After the release:**
+   - install the packages in an empty folder and run the README quickstart;
+   - check the npm pages for provenance;
+   - write GitHub releases from the tags if you want them.
+4. **Approve or change the freeze list** in [API_REVIEW.md](../run-1/API_REVIEW.md), as before. Item 4 of the old list, accepting the breaking changes, is moot: 0.1.0 is the first version on npm, so nothing breaks for anyone.
+5. **Security:**
+   - upgrade `next` in `examples/http-next`, the rest of S15;
+   - move `packageManager` to pnpm 12.10.0 or later;
+   - decide on `cross-spawn` (landing page, playground) and `hono` (`examples/http-hono`);
+   - still open from before: the global task cap, S12, S13 and `maxRequestBodySize`.
+6. **Landing page:** its footer says "pre-alpha — the API may change before 0.1.0". Change it once 0.1.0 is out.
+7. **Still open from the old list:** the copyright holder (item 6), the repository's security settings (item 7), the candidates for human review (item 8), the manual items (item 9), widening the MCP SDK range (item 10), the old remote branch (item 11) and disk space (item 12).

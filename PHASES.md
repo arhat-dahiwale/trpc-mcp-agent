@@ -136,7 +136,7 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 - [x] Bundle size and treeshaking check (core 6.60 KB min+gzip after run 3, 6.23 KB in run 1, vs 15 KB limit; `pnpm size`)
 - [x] Peer dependency range verification matrix (`pnpm peer-matrix`: zod 3/4, tRPC 11.37, ai 7.1, bullmq 6.7; all pass)
 - [x] Changesets release PR flow (.github/workflows/release.yml, written, not run)
-- [ ] Publish with provenance (workflow ready; pack + publish --dry-run pass for all 5 packages; human publishes)
+- [ ] Publish with provenance (workflow ready; pack + publish --dry-run pass for all 5 packages; human publishes. Since the run-4 follow-up there are no pending changesets, so merging to `main` with `NPM_TOKEN` set publishes all five at 0.1.0; whether pnpm 12 attaches provenance is only testable by publishing)
 - [ ] Announce (GitHub release, MCP and tRPC communities) - draft in docs/ANNOUNCE.md; human posts
 
 ## Hardening (run 2, before release)
@@ -174,6 +174,12 @@ Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md).
 - [x] 6. CI on every branch and on pull requests (Redis and Postgres services, smoke test, Node 22/24/26, Zod 3 tests); release workflow on `main` only, skipping cleanly without npm credentials; actions pinned to commit SHAs
 - [x] 7. Pushed `overnight/release-prep`, draft PR [#2](https://github.com/arhat-dahiwale/trpc-mcp-agent/pull/2) to `main`, CI green after one fix cycle (zod 3 job excluded the demo backend, whose Better Auth needs zod 4)
 - [x] 8. Final push with the report
+
+## Release preparation, follow-up (run 4, 2026-12-27/28)
+Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md#follow-up-run).
+- [x] 1. Next.js 16.5.3 in the playground, landing page and docs site (S15 fixed there; `examples/http-next` still pins 16.1.1); the S16 fix re-checked on 16.5.3
+- [x] 2. First release as 0.1.0: the 16 pending changesets deleted, `@trpc-mcp/tasks-bullmq` at 0.1.0, a first-release section in the root and package READMEs; a merge to `main` with no pending changesets publishes the five packages (changesets action and CLI sources, `changeset publish-plan`; `release.yml` changed in its header comment only)
+- [x] 3. All checks uncached (307 tests, 0 skipped), smoke:tarballs 14/14, Playwright 6/6 on the rebuilt compose stack, gitleaks clean, pushed, CI green on the first try (12 jobs)
 
 ## Backlog
 - tRPC subscriptions
