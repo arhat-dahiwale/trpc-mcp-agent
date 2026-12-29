@@ -161,3 +161,16 @@ A fresh adversarial review of core, mcp and tasks-bullmq on 2026-12-29: [reports
   - N5: no `Origin` or `Host` validation, and no documentation telling users to add it;
   - N2 to N4 and N6 to N14: unchecked option values and smaller gaps.
 - **Still open:** no global task cap, S12, S13, the audit items from the second run-4 follow-up, and `maxRequestBodySize` not exposed.
+
+## Update after run 6
+
+Run 6 (2026-12-29, [reports/run-6/OVERNIGHT.md](../run-6/OVERNIGHT.md)) fixed the run-5 findings below, each with a test that failed first:
+
+- **N5, fixed (09aa539).** `createHttpHandler` answers HTTP 403 with a fixed JSON-RPC error when the `Host` header, or a browser's `Origin`, names a host outside the new `allowedHosts` and `allowedOrigins` options. Both default to loopback, so a page on an attacker's domain that resolves to 127.0.0.1 is refused before anything runs. Before, the handler served such a request like any other (HTTP 200 in the new tests, run against the old code). The MCP spec (2026-07-28, Streamable HTTP) requires the Origin check.
+- **N1, fixed (3b41e2e).** A task whose BullMQ job failed before its claim is re-submitted by the reconciler instead of staying `working` until its TTL. No task is claimed twice.
+- **N12, fixed (b9a60d9).** `registry.call` no longer throws for a throwing `errorFormatter` or context getter, so the SDK can no longer send such an error's message.
+- **N9, fixed (dbcf921, 4375146).** A task result that a store cannot keep is stored as the fixed tool error, never the serializer's message.
+- **N11, fixed (dbcf921).** A `__proto__` claim is refused instead of dropped.
+- **N2 to N4, N6 to N8, N10 and N14, fixed** (b9a60d9, dbcf921, adda0ef, 4375146): option values are checked at startup, a cancelled call never starts its procedure, and a failing `createContext` runs once per request.
+- **Open, listed in the README's "Known limitations":** N13 (task inputs validated only in the worker, results uncapped) and N15 (a hung procedure keeps its worker slot), both by design.
+- **Still open:** no global task cap, S12, S13, the audit items from the second run-4 follow-up, and `maxRequestBodySize` not exposed.

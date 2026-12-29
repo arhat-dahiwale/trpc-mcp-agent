@@ -223,7 +223,7 @@ The five packages are released together, all at 0.1.0. This section is the relea
 
 ## Known limitations
 
-Open findings from the [security review](./reports/run-2/SECURITY_REVIEW.md) (S-numbers) and other limits:
+Open findings from the [security review](./reports/run-2/SECURITY_REVIEW.md) (S-numbers) and the [run-5 code review](./reports/run-5/CODE_REVIEW.md) (N-numbers; run 6 fixed the rest, see [its report](./reports/run-6/OVERNIGHT.md)), and other limits:
 
 - **No global task cap (S6, remainder).** The quota bounds working tasks per caller, so the total still grows with the number of callers, and `RedisTaskStore.reconcile` visits every working task once per pass (in short batches). If callers are untrusted, rate-limit task tools in middleware: a `TRPCError` with code `TOO_MANY_REQUESTS` reaches the agent as a retryable error.
 - **Timing (S12).** A tool hidden by policy answers `NOT_FOUND` after the policy has run, an unknown tool at once; a foreign task id costs one Redis read more than an unknown one. This leaks existence through timing only; task ids are random UUIDs.
@@ -231,6 +231,10 @@ Open findings from the [security review](./reports/run-2/SECURITY_REVIEW.md) (S-
 - **Stateless HTTP.** There are no sessions: `GET` and `DELETE` answer 405, there are no server-initiated streams, and a 2025-era client's `notifications/cancelled` does not reach a running call (2026-07-28 clients cancel by closing the request).
 - **Redis.** `RedisTaskStore` needs a single Redis instance with persistence (AOF or RDB). Redis Cluster is not supported: the scripts touch keys they do not declare.
 - **Durable tasks are experimental**, like the SDK's Tasks extension they build on. There is no `input_required`, progress reaches the client only as `statusMessage`, and results are kept for the store's `retentionMs` even past `tasks.ttlMs`.
+- **No task handle without the extension.** A client that does not declare the Tasks extension gets no task id and no status tools: a `task: "optional"` tool makes it wait, and a `"required"` one refuses it with `-32021`.
+- **Task inputs and results are not checked up front (N13).** A task's arguments are stored when it is created and validated by the procedure's parser only when a worker runs it, so invalid input completes as a `BAD_REQUEST` tool error and takes store space until then, within the SDK's 4 MiB body cap and the per-caller quota. Neither store caps the size of a result.
+- **A hung procedure keeps its worker slot (N15).** The worker waits for the procedure to settle, so that a mutation's real outcome is recorded. A procedure that never settles keeps its slot after its task has expired.
+- **Host and Origin allowlists are exact.** `allowedHosts` and `allowedOrigins` take hostnames without wildcards. List each name, or pass `"any"` behind a proxy or platform that already checks `Host`.
 - **AI SDK tool list.** `toAiSdkTools` lists the tools visible to the context it was built with, even when `createCallContext` builds a context for each call.
 - **Demo only.** The live call log shows every member of an organization the tool names of all its calls, including tools their own role cannot see (S13). The demo apps and `examples/http-next` use Next.js 16.5.3 (S15 fixed); the published packages do not depend on Next. The demo's sign-in rate limit counts per address, and the playground server takes the address from its own connection, so behind another reverse proxy all clients would share that proxy's limit. The seeded users share a published password.
 
