@@ -38,6 +38,16 @@ function toMcpTool(def: ToolDefinition): Tool {
   };
 }
 
+/** The JSON text of a tool result, or `undefined` when it has none. */
+function serializeResult(data: unknown): string | undefined {
+  try {
+    // `undefined` for a function or symbol; throws for a BigInt, a cycle or a throwing toJSON.
+    return JSON.stringify(data ?? null);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Convert a sanitized registry result into an MCP CallToolResult.
  * Success: JSON text content (plus structuredContent only when the tool
@@ -53,7 +63,23 @@ function toCallToolResult(
   isError?: boolean;
 } {
   if (result.ok) {
-    const text = JSON.stringify(result.data ?? null);
+    const text = serializeResult(result.data);
+    if (text === undefined) {
+      // A thrown serializer error would reach the client verbatim through the
+      // SDK (a toJSON's message, even its `data`), so answer a fixed tool error.
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              code: "INTERNAL",
+              message: "The tool result could not be serialized.",
+            }),
+          },
+        ],
+        isError: true,
+      };
+    }
     const data =
       hasOutputSchema &&
       result.data !== null &&

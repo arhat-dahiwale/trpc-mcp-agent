@@ -13,12 +13,13 @@ import {
   type Transport,
 } from "@modelcontextprotocol/client";
 import { TasksClientExtension } from "@modelcontextprotocol/client/ext/tasks";
-import { TRPCError } from "@trpc/server";
+import { initTRPC, TRPCError } from "@trpc/server";
 import {
   createTaskRunner,
   createToolRegistry,
   InMemoryTaskStore,
   InProcessTaskExecutor,
+  type McpMeta,
   type TaskExecutor,
   type TaskPrincipal,
   type TaskStore,
@@ -407,5 +408,96 @@ describe("expired tasks", () => {
     // A worker that picks the id up late finds nothing to run.
     expect(await store.claim(taskId, { workerId: "late-worker", leaseMs: 1000 })).toBeUndefined();
     expect(waitingOn("late")).toBe(false);
+  });
+});
+
+// Run 5 (reports/run-5/CODE_REVIEW.md B1): a result JSON cannot carry made
+// the tools/call handler throw, and the SDK sent the TypeError's message, or
+// whatever a throwing toJSON said, to the client.
+const s = initTRPC.context<{ user: string | null }>().meta<McpMeta>().create();
+const unserializableRouter = s.router({
+  bigint: s.procedure.meta({ mcp: { expose: true } }).query(() => ({ id: 1n })),
+  cycle: s.procedure.meta({ mcp: { expose: true } }).query(() => {
+    const node: Record<string, unknown> = { name: "node" };
+    node.self = node;
+    return node;
+  }),
+  lazy: s.procedure.meta({ mcp: { expose: true } }).query(() => ({
+    toJSON(): never {
+      throw new Error(`lazy load failed: postgres://admin:${SECRET}`);
+    },
+  })),
+  fn: s.procedure.meta({ mcp: { expose: true } }).query(() => () => "x"),
+  report: s.procedure
+    .meta({ mcp: { expose: true, task: "optional" } })
+    .mutation(() => ({ id: 2n })),
+});
+type UnserializableRouter = typeof unserializableRouter;
+const UNSERIALIZABLE = { code: "INTERNAL", message: "The tool result could not be serialized." };
+
+describe("results that cannot be serialized", () => {
+  for (const era of ["modern", "legacy"] as const) {
+    it(`${era}: answer a sanitized tool error, never the serializer's message`, async () => {
+      const handler = createHttpHandler<UnserializableRouter, { user: string | null }>({
+        router: unserializableRouter,
+        name: "serialize-test",
+        version: "0.0.1",
+        auth: "none",
+        createContext: () => ({ user: null }),
+      });
+      const { fetch, bodies } = recording(handler);
+      const { client } = await connect(fetch, { era, extension: false });
+      for (const name of ["bigint", "cycle", "lazy", "fn"]) {
+        const response = await client.callTool({ name, arguments: {} }).then(
+          (result) => ({ result }),
+          (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }),
+        );
+        expect(JSON.stringify(response)).not.toMatch(/BigInt|circular|lazy load|hunter2/i);
+        expect(response).toHaveProperty("result");
+        if (!("result" in response)) continue;
+        expect(response.result.isError).toBe(true);
+        expect(JSON.parse(textOf(response.result))).toEqual(UNSERIALIZABLE);
+      }
+      for (const body of bodies) expect(body).not.toMatch(/BigInt|circular|lazy load|hunter2/i);
+    });
+  }
+
+  it("a task whose result cannot be serialized completes with the same tool error", async () => {
+    const store = new InMemoryTaskStore();
+    const executor = new InProcessTaskExecutor();
+    executors.push(executor);
+    const options = {
+      router: unserializableRouter,
+      createContext: () => ({ user: "alice" }),
+    };
+    await executor.start(
+      createTaskRunner<{ user: string | null }>({
+        store,
+        registry: createToolRegistry<UnserializableRouter, { user: string | null }>(options),
+        createTaskContext: (principal) => ({ user: principal.id }),
+      }),
+    );
+    const handler = createHttpHandler<UnserializableRouter, { user: string | null }>({
+      ...options,
+      name: "serialize-task-test",
+      version: "0.0.1",
+      auth: "custom",
+      tasks: {
+        store,
+        executor,
+        principal: (ctx) => (ctx.user === null ? undefined : { id: ctx.user }),
+        pollIntervalMs: 10,
+      },
+    });
+    const { fetch, bodies } = recording(handler);
+    const { tasks } = await connect(fetch);
+    const outcome = await tasks.callTool({ name: "report", arguments: {} });
+    if (outcome.kind !== "task") throw new Error("expected a task");
+    const done = await tasks.waitFor(outcome.task.taskId, { pollIntervalMs: 10 });
+    expect(done.status).toBe("completed");
+    if (done.status !== "completed") return;
+    expect(done.result.isError).toBe(true);
+    expect(JSON.parse(textOf(done.result))).toEqual(UNSERIALIZABLE);
+    for (const body of bodies) expect(body).not.toMatch(/BigInt|Task store unavailable/i);
   });
 });
