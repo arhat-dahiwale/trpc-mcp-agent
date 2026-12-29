@@ -178,7 +178,7 @@ interface TrpcMcpServer<TRouter, Ctx> {
 |---|---|
 | `initialize` (2025-era) / `server/discover` (2026-07-28) | Handled by the SDK; declares `tools` capability, sends name/version/instructions |
 | `tools/list` | `registry.list(ctx)`, annotations included |
-| `tools/call` | `registry.call(...)`; success returns `content: [{type:"text", text: JSON}]` (plus `structuredContent` when the tool declares an `outputSchema`); failure returns `isError: true` with `content` text `{"code","message"}` (sanitized). A result that `JSON.stringify` cannot serialize (a `BigInt`, a cycle, a throwing `toJSON`, a function) returns `isError: true` with `{"code":"INTERNAL","message":"The tool result could not be serialized."}` (since run 5), and so does such a task result in `InMemoryTaskStore`; the serializer's own message never reaches the client. A task result that `InMemoryTaskStore` cannot copy (a function or a symbol, which `structuredClone` refuses) is stored as that same tool error (since run 6). `RedisTaskStore` cannot store such a result, so that task ends `failed` ("Task interrupted") once its lease lapses |
+| `tools/call` | `registry.call(...)`; success returns `content: [{type:"text", text: JSON}]` (plus `structuredContent` when the tool declares an `outputSchema`); failure returns `isError: true` with `content` text `{"code","message"}` (sanitized). A result that `JSON.stringify` cannot serialize (a `BigInt`, a cycle, a throwing `toJSON`, a function) returns `isError: true` with `{"code":"INTERNAL","message":"The tool result could not be serialized."}` (since run 5), and so does such a task result in `InMemoryTaskStore`; the serializer's own message never reaches the client. A task result that `InMemoryTaskStore` cannot copy (a function or a symbol, which `structuredClone` refuses) is stored as that same tool error, and so is one that `RedisTaskStore` cannot serialize (both since run 6; before, such a task ended `failed` "Task interrupted" once its lease lapsed) |
 | `notifications/progress` | Sent via `ctx.mcpReq.notify` when the client supplies a progress token |
 | cancellation | The SDK aborts the handler's `ctx.mcpReq.signal` (2025-era: `notifications/cancelled`; 2026-07-28 over HTTP: the client closes the request's response stream). Not delivered for 2025-era clients over **stateless HTTP**, because the cancel notification arrives as a separate request on a fresh server instance (same limit as SDK 1.x); the registry call returns `CANCELLED` and the late response is `isError: true` (the client has already moved on) |
 
@@ -356,11 +356,12 @@ interface RedisTaskStoreOptions {
   redis: RedisLike;
   prefix?: string;                     // default "trpc-mcp:tasks:"
   retentionMs?: number;                // default 1 hour; rounded down; RangeError unless finite and 0 to Number.MAX_SAFE_INTEGER (run 5)
-  createTaskId?: () => string;         // default crypto.randomUUID(); ids must match [A-Za-z0-9_-]{1,128}
+  createTaskId?: () => string;         // default crypto.randomUUID(); ids must match [A-Za-z0-9_-]{1,128} and not be an integer such as "123" (BullMQ refuses those as job ids; run 6)
   maxActiveTasksPerPrincipal?: number; // default 10; Infinity turns the quota off
   reconcileBatchSize?: number;         // ZSCAN COUNT per reconcile script, default 100
 }
-// RedisTaskStore.create also throws a RangeError for ttlMs above Number.MAX_SAFE_INTEGER (run 5), before anything is written.
+// RedisTaskStore.create also throws a RangeError for ttlMs above Number.MAX_SAFE_INTEGER (run 5) or under 1 ms (run 6), before anything is written.
+// settle stores the fixed tool error "The tool result could not be serialized." for a result JSON cannot hold (run 6).
 interface RedisLike { eval(script, numKeys, ...args): Promise<unknown>; hgetall(key): Promise<Record<string, string>> }
 class BullMqTaskExecutor implements TaskExecutor {
   constructor(o: BullMqTaskExecutorOptions);

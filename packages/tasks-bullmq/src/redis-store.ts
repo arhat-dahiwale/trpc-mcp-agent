@@ -41,7 +41,11 @@ export interface RedisTaskStoreOptions {
    * finite and from 0 to `Number.MAX_SAFE_INTEGER`.
    */
   retentionMs?: number;
-  /** Task id factory. Default `crypto.randomUUID()`. Ids must match `[A-Za-z0-9_-]+` (they are BullMQ job ids). */
+  /**
+   * Task id factory. Default `crypto.randomUUID()`. Ids are BullMQ job ids:
+   * they must match `[A-Za-z0-9_-]{1,128}` and must not be an integer such
+   * as `"123"`, which BullMQ refuses (`"007"` is fine).
+   */
   createTaskId?: () => string;
   /**
    * Working tasks one principal may own at a time; `create` throws
@@ -207,6 +211,45 @@ return { page[1], unclaimed, interrupted, expired, scanned }
 const TASK_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
 /**
+ * Plain ids only, never a key pattern. Also refuses what BullMQ refuses as a
+ * custom job id, a string that is an integer (bullmq 6.5.4: `job.js`, "Custom
+ * Id cannot be integers", and `queue.js` for "0"): such a task could be
+ * stored but never submitted. The pattern already excludes ":".
+ */
+function isTaskId(taskId: string): boolean {
+  return TASK_ID_PATTERN.test(taskId) && `${Number.parseInt(taskId, 10)}` !== taskId;
+}
+
+/** The tool error the MCP adapter answers for a result it cannot serialize. */
+const UNSERIALIZABLE_RESULT = {
+  code: "INTERNAL",
+  message: "The tool result could not be serialized.",
+} as const;
+
+/**
+ * The JSON to store for `result`, or that of the fixed tool error when JSON
+ * cannot hold its data (a BigInt, a cycle, a throwing `toJSON`, a function).
+ * Throwing instead would leave the finished task to end "Task interrupted".
+ */
+function storedResult(result: ToolCallResult): { json: string; ok: boolean } {
+  const opaque =
+    result.ok && (typeof result.data === "function" || typeof result.data === "symbol");
+  if (!opaque) {
+    try {
+      return { json: JSON.stringify(result), ok: result.ok };
+    } catch {
+      // Below.
+    }
+  }
+  const replacement: ToolCallResult = {
+    ok: false,
+    error: { ...UNSERIALIZABLE_RESULT },
+    durationMs: result.durationMs,
+  };
+  return { json: JSON.stringify(replacement), ok: false };
+}
+
+/**
  * Redis-backed `TaskStore`: survives server and worker restarts (as long as
  * Redis itself persists; run it with AOF or RDB). Every state change is one
  * Lua script, so create (with its quota check), claim, heartbeat, settle and
@@ -252,7 +295,7 @@ export class RedisTaskStore implements TaskStore {
   }
 
   async #read(taskId: string): Promise<Record<string, string> | undefined> {
-    if (!TASK_ID_PATTERN.test(taskId)) return undefined;
+    if (!isTaskId(taskId)) return undefined;
     const fields = await this.#redis.hgetall(this.#key(taskId));
     return fields.id === undefined ? undefined : fields;
   }
@@ -280,8 +323,14 @@ export class RedisTaskStore implements TaskStore {
     if (params.ttlMs > Number.MAX_SAFE_INTEGER) {
       throw new RangeError("Task ttlMs must not exceed Number.MAX_SAFE_INTEGER.");
     }
+    // It is rounded down below, and a TTL of 0 would delete the new hash at once.
+    if (params.ttlMs < 1) {
+      throw new RangeError("Task ttlMs must be at least 1 ms with RedisTaskStore.");
+    }
     const taskId = this.#createTaskId();
-    if (!TASK_ID_PATTERN.test(taskId)) throw new Error("Task ids must match [A-Za-z0-9_-]+.");
+    if (!isTaskId(taskId)) {
+      throw new Error("Task ids must match [A-Za-z0-9_-]{1,128} and must not be an integer.");
+    }
     const created = await this.#redis.eval(
       CREATE,
       2,
@@ -320,7 +369,7 @@ export class RedisTaskStore implements TaskStore {
   }
 
   async cancel(taskId: string, ownerKey: string): Promise<boolean> {
-    if (!TASK_ID_PATTERN.test(taskId)) return false;
+    if (!isTaskId(taskId)) return false;
     const done = await this.#redis.eval(
       CANCEL,
       2,
@@ -335,7 +384,7 @@ export class RedisTaskStore implements TaskStore {
   }
 
   async claim(taskId: string, lease: WorkerLease): Promise<ClaimedTask | undefined> {
-    if (!TASK_ID_PATTERN.test(taskId)) return undefined;
+    if (!isTaskId(taskId)) return undefined;
     const row = (await this.#redis.eval(
       CLAIM,
       1,
@@ -359,7 +408,7 @@ export class RedisTaskStore implements TaskStore {
     lease: WorkerLease,
     patch?: { statusMessage?: string },
   ): Promise<HeartbeatResult> {
-    if (!TASK_ID_PATTERN.test(taskId)) return "lost";
+    if (!isTaskId(taskId)) return "lost";
     const state = await this.#redis.eval(
       HEARTBEAT,
       1,
@@ -373,7 +422,7 @@ export class RedisTaskStore implements TaskStore {
   }
 
   async settle(taskId: string, lease: WorkerLease, outcome: TaskOutcome): Promise<boolean> {
-    if (!TASK_ID_PATTERN.test(taskId)) return false;
+    if (!isTaskId(taskId)) return false;
     let status: TaskStatus;
     let field = "";
     let payload = "";
@@ -381,8 +430,9 @@ export class RedisTaskStore implements TaskStore {
     if (outcome.kind === "completed") {
       status = "completed";
       field = "result";
-      payload = JSON.stringify(outcome.result);
-      message = outcome.result.ok ? "Completed" : "Completed with a tool error";
+      const stored = storedResult(outcome.result);
+      payload = stored.json;
+      message = stored.ok ? "Completed" : "Completed with a tool error";
     } else if (outcome.kind === "cancelled") {
       status = "cancelled";
       message = "Cancelled";

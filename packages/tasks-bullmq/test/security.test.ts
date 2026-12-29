@@ -5,6 +5,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { Queue } from "bullmq";
 import { afterAll, describe, expect, it } from "vitest";
 import { principalKey, type TaskPrincipal } from "@trpc-mcp/core";
 import { RedisTaskStore } from "../src/redis-store.js";
@@ -192,5 +193,114 @@ describe.skipIf(!up)("RedisTaskStore expiry values Redis cannot store", () => {
       left += (keys as string[]).length;
     }
     expect(left).toBe(0);
+  });
+});
+
+// Run 6: three more values the store accepted but could not handle
+// (reports/run-5/CODE_REVIEW.md N8, N9, N10).
+describe.skipIf(!up)("RedisTaskStore values a script, JSON or BullMQ cannot take", () => {
+  const keysUnder = async (match: string) => {
+    let found = 0;
+    for await (const keys of (redis as NonNullable<typeof redis>).scanStream({ match })) {
+      found += (keys as string[]).length;
+    }
+    return found;
+  };
+
+  // N8: the TTL was rounded down to 0, PEXPIREAT deleted the new hash at once,
+  // and create threw "Task was not stored." with the id left in the working set.
+  it("refuses a TTL under 1 ms before anything is written", async () => {
+    const scope = `${prefix}sub-ms:`;
+    const s = new RedisTaskStore({ redis: redis as NonNullable<typeof redis>, prefix: scope });
+    for (const ttlMs of [0.5, 0.999]) {
+      await expect(
+        s.create({ tool: "report", toolType: "query", input: {}, principal: owner, ttlMs }),
+      ).rejects.toBeInstanceOf(RangeError);
+    }
+    expect(await keysUnder(`${scope}*`)).toBe(0);
+  });
+
+  // N9: settle serialized the result itself; JSON.stringify throws for a BigInt,
+  // a cycle or a throwing toJSON, so settle failed and the finished task ended
+  // "Task interrupted" once its lease lapsed. A function was dropped silently.
+  it("stores the fixed tool error for a result JSON cannot hold", async () => {
+    const s = store();
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    const throwing = {
+      toJSON() {
+        throw new Error("lazy load failed: postgres://admin:hunter2@db.internal");
+      },
+    };
+    for (const data of [10n, cyclic, throwing, () => 1]) {
+      const task = await create(s);
+      await s.claim(task.taskId, lease());
+      const result = { ok: true as const, data, durationMs: 4 };
+      expect(await s.settle(task.taskId, lease(), { kind: "completed", result })).toBe(true);
+      const view = await s.get(task.taskId, principalKey(owner));
+      expect(view).toMatchObject({
+        status: "completed",
+        statusMessage: "Completed with a tool error",
+        result: {
+          ok: false,
+          error: { code: "INTERNAL", message: "The tool result could not be serialized." },
+          durationMs: 4,
+        },
+      });
+      expect(JSON.stringify(view)).not.toContain("hunter2");
+    }
+  });
+
+  // N10: BullMQ refuses a custom job id that is an integer, so a task whose id
+  // was one could be stored but never submitted, and never ran.
+  it("refuses task ids BullMQ cannot use as job ids, and keeps the ones it can", async () => {
+    const scope = `${prefix}int-id:`;
+    const queue = new Queue(`int-id-${globalThis.crypto.randomUUID().slice(0, 8)}`, {
+      connection: redis as NonNullable<typeof redis>,
+      prefix: "sec-int-id",
+    });
+    try {
+      for (const id of ["123", "0", "-5"]) {
+        // What the store's rule follows: BullMQ's own refusal ("0" has a rule of its own).
+        await expect(queue.add("task", {}, { jobId: id })).rejects.toThrow(
+          /Custom Id cannot be integers|JobId cannot be '0'/,
+        );
+        const s = new RedisTaskStore({
+          redis: redis as NonNullable<typeof redis>,
+          prefix: scope,
+          createTaskId: () => id,
+        });
+        await expect(
+          s.create({
+            tool: "report",
+            toolType: "query",
+            input: {},
+            principal: owner,
+            ttlMs: 60_000,
+          }),
+        ).rejects.toThrow(/must not be an integer/);
+        expect(await s.get(id, principalKey(owner))).toBeUndefined();
+        expect(await s.claim(id, lease())).toBeUndefined();
+      }
+      expect(await keysUnder(`${scope}*`)).toBe(0);
+      // Digits that BullMQ does not read as an integer stay usable.
+      await expect(queue.add("task", {}, { jobId: "007" })).resolves.toBeDefined();
+      const s = new RedisTaskStore({
+        redis: redis as NonNullable<typeof redis>,
+        prefix: scope,
+        createTaskId: () => "007",
+      });
+      const task = await s.create({
+        tool: "report",
+        toolType: "query",
+        input: {},
+        principal: owner,
+        ttlMs: 60_000,
+      });
+      expect(task.taskId).toBe("007");
+    } finally {
+      await queue.obliterate({ force: true }).catch(() => undefined);
+      await queue.close();
+    }
   });
 });
