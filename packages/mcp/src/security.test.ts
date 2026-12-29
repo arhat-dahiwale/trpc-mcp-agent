@@ -222,6 +222,43 @@ describe("error sanitization on the wire", () => {
     expect(attempts).toBe(2);
   });
 
+  // Run 6 (reports/run-5/CODE_REVIEW.md N14): with tasks, createHttpHandler
+  // builds the context before the server, and a failure there was swallowed
+  // and then built again to answer it, so a createContext with side effects
+  // (a rate limit, an audit log) counted the request twice.
+  for (const era of ["modern", "legacy"] as const) {
+    for (const withTasks of [true, false]) {
+      it(`${era}, tasks ${withTasks ? "on" : "off"}: a failing createContext runs at most once per HTTP request`, async () => {
+        let attempts = 0;
+        const { handler } = makeHandler({
+          withTasks,
+          createContext: async () => {
+            attempts += 1;
+            throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid token." });
+          },
+        });
+        // How many context builds each HTTP request caused, once its body is complete.
+        const perRequest: number[] = [];
+        const fetch = async (url: string | URL | Request, init?: RequestInit) => {
+          const before = attempts;
+          const response = await handler(new Request(url, init));
+          await response.clone().text();
+          perRequest.push(attempts - before);
+          return response;
+        };
+        const { client } = await connect(fetch, { user: "alice", era });
+        const result = await client.callTool({ name: "plain", arguments: {} });
+        expect(result.isError).toBe(true);
+        expect(JSON.parse(textOf(result))).toEqual({
+          code: "UNAUTHORIZED",
+          message: "Invalid token.",
+        });
+        expect(perRequest.length).toBeGreaterThan(0);
+        expect(Math.max(...perRequest)).toBe(1);
+      });
+    }
+  }
+
   it("a failing task store leaks nothing when a task is created or read", async () => {
     const broken: TaskStore = new Proxy(new InMemoryTaskStore(), {
       get(target, property, receiver) {

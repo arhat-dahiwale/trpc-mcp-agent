@@ -6,7 +6,8 @@ import {
 import { resolveToolRegistry } from "@trpc-mcp/core";
 import type { AnyRouter } from "@trpc/server";
 import type { McpServerOptions } from "./types.js";
-import { buildMcpServer, contextOrUndefined } from "./server.js";
+import { buildMcpServer, prebuildContext } from "./server.js";
+import { assertValidTasksOptions } from "./tasks.js";
 
 /**
  * How an HTTP endpoint authenticates callers.
@@ -165,6 +166,8 @@ export function createHttpHandler<TRouter extends AnyRouter, Ctx>(
   }
   const allowedHosts = allowlist("allowedHosts", options.allowedHosts);
   const allowedOrigins = allowlist("allowedOrigins", options.allowedOrigins);
+  // Here, not per request: a bad TTL would otherwise make every request a 500.
+  assertValidTasksOptions(options.tasks);
 
   // Built once: introspection and schema conversion do not run per request.
   const registry = resolveToolRegistry<TRouter, Ctx>(options);
@@ -178,12 +181,8 @@ export function createHttpHandler<TRouter extends AnyRouter, Ctx>(
     const info = { transport: "http", request } as const;
     // With tasks, build the context first: the task principal must be known
     // synchronously when the SDK serves tasks/get, update and cancel.
-    const context =
-      options.tasks !== undefined ? await contextOrUndefined(options, info) : undefined;
-    return buildMcpServer(options, info, {
-      registry,
-      ...(context !== undefined ? { context } : {}),
-    }).instance;
+    const prebuilt = options.tasks !== undefined ? await prebuildContext(options, info) : {};
+    return buildMcpServer(options, info, { registry, ...prebuilt }).instance;
   });
 
   return async (request: Request): Promise<Response> => {

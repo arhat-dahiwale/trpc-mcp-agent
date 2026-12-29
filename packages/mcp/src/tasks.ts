@@ -239,14 +239,33 @@ const taskCreationFailedResult = (): CallToolWireResult => ({
   isError: true,
 });
 
+/**
+ * @internal Throws a `RangeError` for task options that cannot work. The
+ * entry points call it when they are created, so a bad value fails at
+ * startup instead of on every request. A NaN poll interval would otherwise
+ * reach clients as `null`.
+ */
+export function assertValidTasksOptions(
+  tasks: Pick<McpTasksOptions<unknown>, "ttlMs" | "pollIntervalMs"> | undefined,
+): void {
+  if (tasks === undefined) return;
+  assertValidTtl(tasks.ttlMs ?? DEFAULT_TASK_TTL_MS);
+  const pollIntervalMs = tasks.pollIntervalMs ?? DEFAULT_TASK_POLL_INTERVAL_MS;
+  if (!(pollIntervalMs >= 1 && pollIntervalMs <= Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError(
+      "tasks.pollIntervalMs must be a finite number from 1 to Number.MAX_SAFE_INTEGER.",
+    );
+  }
+}
+
 export function createTaskWiring<Ctx>(
   options: McpTasksOptions<Ctx>,
   renderResult: (tool: string, result: ToolCallResult) => CallToolWireResult,
   /** The caller's ownership key once the context is known (sync, as the SDK requires). */
   currentOwnerKey: () => string | undefined,
 ): TaskWiring<Ctx> {
+  assertValidTasksOptions(options);
   const ttlMs = options.ttlMs ?? DEFAULT_TASK_TTL_MS;
-  assertValidTtl(ttlMs);
   const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_TASK_POLL_INTERVAL_MS;
   const extension = new TasksExtension(toSdkTaskStore(options.store, renderResult), {
     principal: () => currentOwnerKey(),

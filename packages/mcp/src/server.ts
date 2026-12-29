@@ -122,18 +122,19 @@ export function createMcpServer<TRouter extends AnyRouter, Ctx>(
 
 /**
  * @internal Build the context up front for `createHttpHandler` and
- * `serveStdio` (tasks need the principal synchronously), or leave it to the
- * request handlers when createContext fails: they call it again and send a
- * sanitized error, and task requests without a context fail closed.
+ * `serveStdio` (tasks need the principal synchronously). A failure is kept,
+ * not thrown: the request handlers answer it, sanitized, without calling
+ * `createContext` a second time, and task requests without a context fail
+ * closed.
  */
-export async function contextOrUndefined<TRouter extends AnyRouter, Ctx>(
+export async function prebuildContext<TRouter extends AnyRouter, Ctx>(
   options: McpServerOptions<TRouter, Ctx>,
   info: TransportInfo,
-): Promise<Ctx | undefined> {
+): Promise<{ context: Ctx } | { contextError: { error: unknown } }> {
   try {
-    return await options.createContext(info);
-  } catch {
-    return undefined;
+    return { context: await options.createContext(info) };
+  } catch (error) {
+    return { contextError: { error } };
   }
 }
 
@@ -145,7 +146,12 @@ export async function contextOrUndefined<TRouter extends AnyRouter, Ctx>(
 export function buildMcpServer<TRouter extends AnyRouter, Ctx>(
   options: McpServerOptions<TRouter, Ctx>,
   transportInfo: TransportInfo,
-  prebuilt: { context?: Ctx; registry?: ToolRegistry<TRouter, Ctx> } = {},
+  prebuilt: {
+    context?: Ctx;
+    /** What `prebuildContext` caught: answered once instead of building again. */
+    contextError?: { error: unknown };
+    registry?: ToolRegistry<TRouter, Ctx>;
+  } = {},
 ): { trpc: TrpcMcpServer<TRouter, Ctx>; instance: McpServer | Server } {
   // Entry points that build many servers (one per HTTP request) resolve the
   // registry once and pass it in; introspection and schema conversion are
@@ -157,8 +163,18 @@ export function buildMcpServer<TRouter extends AnyRouter, Ctx>(
   // One context per connection: prebuilt, or built lazily on first use.
   let ctx: Ctx | undefined = prebuilt.context;
   let ctxPromise: Promise<Ctx> | undefined;
+  let prebuildFailure = prebuilt.contextError;
   async function getContext(): Promise<Ctx> {
     if (ctx !== undefined) return ctx;
+    if (prebuildFailure !== undefined) {
+      // The entry point already tried for this request. Answer that failure
+      // rather than run createContext again: a context with side effects
+      // (a rate limit, an audit log) would count the request twice. Later
+      // requests on a stdio connection retry, as below.
+      const { error } = prebuildFailure;
+      prebuildFailure = undefined;
+      throw error;
+    }
     if (ctxPromise === undefined) {
       const building = (async () => {
         const built = await options.createContext(transportInfo);

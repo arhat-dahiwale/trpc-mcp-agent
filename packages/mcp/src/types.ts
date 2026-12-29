@@ -26,9 +26,15 @@ export interface McpTasksOptions<Ctx> {
    * tokens or the request. Anonymous callers never get a task.
    */
   principal: (ctx: Ctx) => TaskPrincipal | undefined;
-  /** Retention from creation, ms (finite). Default 1 hour. */
+  /**
+   * Retention from creation, ms: finite and positive. Default 1 hour. A bad
+   * value throws a `RangeError` when the entry point is created.
+   */
   ttlMs?: number;
-  /** Suggested client polling interval, ms. Default 1000. */
+  /**
+   * Suggested client polling interval, ms: finite and at least 1. Default
+   * 1000. A bad value throws a `RangeError` when the entry point is created.
+   */
   pollIntervalMs?: number;
 }
 

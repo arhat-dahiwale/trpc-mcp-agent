@@ -18,6 +18,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createHttpHandler } from "./http.js";
+import { createMcpServer } from "./server.js";
 import {
   openGate,
   taskContextFromPrincipal,
@@ -489,4 +490,63 @@ describe("tasks over stdio (child process)", () => {
       }
     },
   );
+});
+
+// Run 6 (reports/run-5/CODE_REVIEW.md N7): tasks.ttlMs was checked once per
+// HTTP request, so a bad value made every request a 500 at run time, and
+// tasks.pollIntervalMs was not checked at all (a NaN reached clients as null).
+describe("tasks: options checked when the entry point is created", () => {
+  const base = {
+    router: taskRouter,
+    name: "tasks-options-test",
+    version: "0.0.1",
+    createContext: () => ({ user: "alice" }),
+  };
+  const tasksWith = (extra: { ttlMs?: number; pollIntervalMs?: number }) => ({
+    store: new InMemoryTaskStore(),
+    executor: new InProcessTaskExecutor(),
+    principal: taskPrincipal,
+    ...extra,
+  });
+
+  it("createHttpHandler and createMcpServer refuse a TTL or poll interval that cannot work", () => {
+    for (const extra of [
+      { ttlMs: Number.NaN },
+      { ttlMs: 0 },
+      { ttlMs: -1 },
+      { ttlMs: Number.POSITIVE_INFINITY },
+      { pollIntervalMs: Number.NaN },
+      { pollIntervalMs: 0 },
+      { pollIntervalMs: -5 },
+      { pollIntervalMs: Number.POSITIVE_INFINITY },
+    ]) {
+      const label = JSON.stringify(extra, (_k, v: unknown) =>
+        typeof v === "number" && !Number.isFinite(v) ? String(v) : v,
+      );
+      expect(
+        () =>
+          createHttpHandler<TaskRouter, TaskTestContext>({
+            ...base,
+            auth: "custom",
+            tasks: tasksWith(extra),
+          }),
+        label,
+      ).toThrow(RangeError);
+      expect(
+        () =>
+          createMcpServer<TaskRouter, TaskTestContext>(
+            { ...base, tasks: tasksWith(extra) },
+            { transport: "stdio", env: {} },
+          ),
+        label,
+      ).toThrow(RangeError);
+    }
+    expect(() =>
+      createHttpHandler<TaskRouter, TaskTestContext>({
+        ...base,
+        auth: "custom",
+        tasks: tasksWith({ ttlMs: 1, pollIntervalMs: 1 }),
+      }),
+    ).not.toThrow();
+  });
 });
