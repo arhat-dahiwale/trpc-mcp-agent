@@ -32,9 +32,16 @@ export interface TaskJobData {
  * are not recovered (`maxStalledCount: 0`); even if BullMQ delivered one
  * twice, `TaskStore.claim` refuses the second run (no automatic retries, D6).
  *
+ * `submit` replaces a failed job with the same id. A job can fail before its
+ * task is claimed (the claim rejected, or the worker died first), and BullMQ
+ * ignores `add` while the failed job exists, so the reconciler could never
+ * re-submit that task. Replacing it is safe for the same reason as above:
+ * a task that was claimed is never claimed again.
+ *
  * Verified against bullmq 6.5.4 types: `Queue.add(name, data, { jobId,
- * attempts, removeOnComplete, removeOnFail })`, `Worker(name, processor,
- * { connection, concurrency, maxStalledCount, prefix })`.
+ * attempts, removeOnComplete, removeOnFail })`, `Queue.getJobState(jobId)`,
+ * `Queue.remove(jobId)`, `Worker(name, processor, { connection, concurrency,
+ * maxStalledCount, prefix })`.
  * @experimental
  */
 export class BullMqTaskExecutor implements TaskExecutor {
@@ -57,7 +64,11 @@ export class BullMqTaskExecutor implements TaskExecutor {
   }
 
   async submit(taskId: string): Promise<void> {
-    await this.#getQueue().add(
+    const queue = this.#getQueue();
+    // A failed job would turn this `add` into a no-op (BullMQ keeps failed jobs
+    // and skips duplicate ids), leaving an unclaimed task `working` until its TTL.
+    if ((await queue.getJobState(taskId)) === "failed") await queue.remove(taskId);
+    await queue.add(
       "task",
       { taskId },
       { jobId: taskId, attempts: 1, removeOnComplete: true, removeOnFail: { count: 1000 } },

@@ -71,7 +71,7 @@ For tests and local use, `InMemoryTaskStore` and `InProcessTaskExecutor` from co
 
 `startTaskReconciler` handles the two gaps a crash can leave:
 
-- a task created but never queued (crash between `store.create` and `executor.submit`) is re-submitted after `unclaimedAfterMs`;
+- a task created but never queued (crash between `store.create` and `executor.submit`) is re-submitted after `unclaimedAfterMs`. So is a task whose BullMQ job failed before any worker claimed it (the claim was refused, or the worker died first): `BullMqTaskExecutor.submit` replaces the failed job. The procedure never started, so this is its first run;
 - a task whose worker died is settled `failed` "Task interrupted" once its lease expires, and the dead worker's late `settle` loses.
 
 `RedisTaskStore.reconcile` walks the working tasks in ZSCAN batches of about 100 (`reconcileBatchSize`), one short Lua script per batch, so a large backlog never blocks Redis for long.

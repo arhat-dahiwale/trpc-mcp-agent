@@ -30,6 +30,7 @@ await executor.start(
 
 - The queue carries only `{ taskId }`; `jobId = taskId`, `attempts: 1`, `maxStalledCount: 0`.
 - `claim` is once-only: no task is ever run twice (D6). A worker that dies mid-task loses its lease and the reconciler settles the task `failed` ("Task interrupted").
+- A job that fails before its task is claimed (the claim was refused, or the worker died first) does not strand the task: `submit` replaces the failed job, so the reconciler's next pass runs the task for the first time.
 - State changes are Lua scripts using the Redis clock; expiry uses native key TTLs.
 - Run Redis with persistence (AOF or RDB). Single Redis instance only (not Redis Cluster).
 - Peer dependency: `bullmq` ^6. Any client with `eval` and `hgetall` (for example `ioredis`) works for the store.
