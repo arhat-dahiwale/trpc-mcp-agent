@@ -24,7 +24,7 @@ What you get:
 - **Safe errors.** Developer-thrown `TRPCError` messages pass through; everything else becomes a generic error. No stacks or context leave the process.
 - **Safe HTTP defaults.** `createHttpHandler` needs an explicit `auth` choice, and refuses requests whose `Host` or `Origin` is not allowed (loopback by default), as the MCP spec asks against DNS rebinding.
 - **Typed tool names and tracing.** Wrap exposed procedures in `mcpProcedure` and `callTool` rejects unknown tool names at compile time; `@trpc-mcp/otel` adds one span per tool call.
-- **Small.** `@trpc-mcp/core` has no runtime dependencies and is about 6 KB min+gzip.
+- **Small.** `@trpc-mcp/core` has no runtime dependencies and is about 7 KB min+gzip (6.94 KB measured in run 6).
 
 **Experimental: durable tasks.** Mark a procedure `meta.mcp.task: "optional"`. Clients that support the MCP Tasks extension (`io.modelcontextprotocol/tasks`) get a task id at once and poll `tasks/get`; other clients wait as before. With `@trpc-mcp/tasks-bullmq`, tasks live in Redis and run on BullMQ workers, and the worker runs your middleware again with the caller's stored identity. A hard kill of the server and the worker does not lose them. A task is never run twice: one whose worker dies mid-task ends `failed` ("Task interrupted") instead of retrying a mutation. These APIs follow the SDK's Tasks extension, which is experimental in `@modelcontextprotocol/server` 2.6.0, and may change in a minor release.
 
