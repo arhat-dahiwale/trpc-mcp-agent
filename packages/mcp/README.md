@@ -1,6 +1,8 @@
 # @trpc-mcp/mcp
 
-Serve a tRPC router as an MCP server: `serveStdio`, `createHttpHandler` (fetch-style Streamable HTTP), `createMcpServer`. Serves 2025-era and 2026-07-28 clients, and durable tasks through the MCP Tasks extension (experimental).
+Expose your existing tRPC router to MCP clients, with the same auth and middleware: `serveStdio`, `createHttpHandler` (fetch-style Streamable HTTP) and `createMcpServer`, for 2025-era and 2026-07-28 clients. Every tool call goes through `createCaller`, so your tRPC middleware decides who may do what.
+
+Experimental: durable tasks on the standard MCP Tasks extension (the `tasks` option). Durable MCP tasks are not new; see [how this project differs](https://github.com/arhat-dahiwale/trpc-mcp-agent#how-this-differs).
 
 Peer: `@modelcontextprotocol/server` ~2.6.0 (2.6.x only while the SDK's Tasks extension is experimental).
 

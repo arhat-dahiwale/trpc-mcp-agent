@@ -1,8 +1,8 @@
 # @trpc-mcp/tasks-bullmq
 
-Restart-safe durable tasks for `@trpc-mcp/core`: a Redis `TaskStore` and a BullMQ `TaskExecutor`.
+Experimental durable tasks on the standard MCP Tasks extension for trpc-mcp, which exposes your existing tRPC router to agents with the same auth and middleware. This package is a Redis `TaskStore` and a BullMQ `TaskExecutor`, so tasks survive restarts of the server and the worker, and the worker runs each task through your tRPC middleware again.
 
-Experimental: this package follows the MCP SDK's Tasks extension (experimental in SDK 2.6.0) and may change in a minor release.
+Experimental: this package follows the MCP SDK's Tasks extension (experimental in SDK 2.6.0) and may change in a minor release. Durable MCP tasks are not new: other libraries keep them on Upstash Redis, or in a local write-ahead log or SQLite file. See [how this project differs](https://github.com/arhat-dahiwale/trpc-mcp-agent#how-this-differs).
 
 ```ts
 import IORedis from "ioredis";

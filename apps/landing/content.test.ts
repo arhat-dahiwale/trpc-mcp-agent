@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   FEATURES,
   HERO_HEADLINE,
+  HERO_TAGLINE,
   INSPECTOR_COMMAND,
   INSTALL_COMMAND,
   MCP_SERVER_SNIPPET,
@@ -58,9 +59,15 @@ describe("landing content", () => {
   });
 
   it("hero copy matches the README positioning", () => {
-    expect(readme).toContain("Expose your existing tRPC router");
-    expect(HERO_HEADLINE).toContain("tRPC router");
-    expect(HERO_HEADLINE).toContain("MCP server");
+    // The headline is the README's opening sentence.
+    expect(readme).toContain(`**${HERO_HEADLINE}.**`);
+    expect(HERO_HEADLINE).toContain("existing tRPC router");
+    expect(HERO_HEADLINE).toContain("same auth and middleware");
+    // Durable tasks are named as experimental and as the standard extension, never as new.
+    expect(HERO_TAGLINE).toContain(
+      "Experimental: durable tasks on the standard MCP Tasks extension",
+    );
+    expect(`${HERO_HEADLINE} ${HERO_TAGLINE}`.toLowerCase()).not.toMatch(/\bnew\b/);
   });
 });
 

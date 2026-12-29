@@ -8,10 +8,12 @@
 export const GITHUB_URL = "https://github.com/arhat-dahiwale/trpc-mcp-agent";
 export const GITHUB_BLOB_URL = `${GITHUB_URL}/blob/main`;
 
-export const HERO_HEADLINE = "Expose your tRPC router as an MCP server and AI SDK toolset";
+// The README's opening sentence, word for word (content.test.ts checks it).
+export const HERO_HEADLINE =
+  "Expose your existing tRPC router to agents, with the same auth and middleware";
 
 export const HERO_TAGLINE =
-  "Write your API once with tRPC and Zod. Claude, Cursor, or any agent calls it safely — your middleware, auth, and validation run unchanged.";
+  "Claude, Cursor, any MCP client and the Vercel AI SDK call your procedures through createCaller, so the middleware, auth and Zod validation your users go through apply to agents too. Experimental: durable tasks on the standard MCP Tasks extension.";
 
 // Both README install lines: tRPC and Zod are peers, and the Inspector command needs tsx.
 export const INSTALL_COMMAND =

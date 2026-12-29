@@ -1,6 +1,8 @@
 # @trpc-mcp/core
 
-Turn a tRPC router into a tool registry: opt-in exposure (`meta.mcp.expose`), Zod v3/v4 to JSON Schema, per-caller policy, invocation through `createCaller`, sanitized errors, typed tool names, and durable task contracts (`TaskStore`, `TaskExecutor`, `createTaskRunner`; experimental).
+Expose your existing tRPC router to agents, with the same auth and middleware. This package is the tool registry the adapters share: opt-in exposure (`meta.mcp.expose`), Zod v3/v4 to JSON Schema, per-caller policy, invocation through `createCaller` (so your middleware runs on every call), sanitized errors and typed tool names.
+
+Experimental: the durable task contracts (`TaskStore`, `TaskExecutor`, `createTaskRunner`) behind tasks on the standard MCP Tasks extension. Durable MCP tasks are not new; see [how this project differs](https://github.com/arhat-dahiwale/trpc-mcp-agent#how-this-differs).
 
 Zero runtime dependencies. Peers: `@trpc/server` 11, `zod` 3.25+ or 4.
 

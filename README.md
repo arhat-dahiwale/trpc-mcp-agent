@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/arhat-dahiwale/trpc-mcp-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/arhat-dahiwale/trpc-mcp-agent/actions/workflows/ci.yml)
 
-Expose your existing tRPC router as an **MCP server** and a **Vercel AI SDK toolset**, with one line of setup.
+**Expose your existing tRPC router to agents, with the same auth and middleware.** Claude, Cursor or any other MCP client, and the Vercel AI SDK, call your procedures through `createCaller`, so the middleware, auth and Zod validation your users go through apply to agents too. A procedure stays invisible to agents until you mark it.
 
-Write your API once with tRPC and Zod. Let Claude, Cursor, or any agent call it safely. Your middleware, auth, and validation run unchanged.
+Also included, and **experimental**: durable tasks on the standard MCP Tasks extension (`io.modelcontextprotocol/tasks`), with a Redis task store and BullMQ workers, for procedures that outlive a client's patience.
 
 > Status: pre-alpha. See [PHASES.md](./PHASES.md) for the roadmap.
 
@@ -12,7 +12,17 @@ Write your API once with tRPC and Zod. Let Claude, Cursor, or any agent call it 
 
 - Hand-writing MCP tool definitions duplicates schemas you already have in Zod.
 - Agents calling your API must go through the same auth and permission checks as your users.
-- Long-running work (queues, jobs) needs progress reporting, not timeouts.
+- A slow procedure outlives many MCP clients' timeouts, often about 60 seconds. Progress, cancellation and timeouts help while the client waits. A client with the Tasks extension can instead take a task id, disconnect and come back for the result.
+
+## How this differs
+
+Other projects overlap with this one, and durable MCP tasks are not new. Here is what each one does, from its README (read on 2026-12-29), and where this project differs:
+
+- **[`trpc-to-mcp`](https://github.com/iboughtbed/trpc-to-mcp)** (2.1.0) also turns the tRPC procedures you choose into MCP tools on MCP SDK v2 and runs your middleware on every call, over stdio or HTTP and through Vercel's `mcp-handler`. It can transform results into MCP content (text, images, audio) and accepts any Standard JSON Schema validator. Its README describes no per-caller tool policy, no error sanitization and no tasks. This project has those, plus an AI SDK adapter, typed tool names and tracing, but takes Zod schemas only (or your own `convertSchema`) and returns results as JSON text and structured content.
+- **[`@upstash/mcp-toolkit`](https://github.com/upstash/agentkit/tree/main/packages/mcp-toolkit)** (0.3.1) runs long tools as MCP tasks on the official SDK, in memory or durably on Upstash Redis with QStash or Workflow. Clients without the Tasks extension get a task id and `task_status` and `task_cancel` tools, and a task can ask the user a question. You register each tool by hand, and QStash runs a task again when its handler throws. Here, tools come from your router, tasks live in your own Redis and run on BullMQ workers, and a task never runs twice. Clients without the extension wait for the result (`task: "optional"`) or are refused (`"required"`), and a task cannot ask the user anything.
+- **[`mcp-durable-tasks`](https://github.com/AndresSaa/mcp-durable-tasks)** (0.6.1) implements the server side of the Tasks extension, with task state in a write-ahead log or `node:sqlite`, so `tasks/get` still answers after a restart. It handles `tasks/update` input requests and ships a conformance kit for custom stores. The work runs in the process that started it, and transport and auth are yours to add. Here, the adapter brings the transport and runs your tRPC middleware as the auth, and the work runs on BullMQ workers in other processes under a lease: a task whose worker dies settles `failed` ("Task interrupted") and is never run twice.
+
+In short: pick this project when your API is a tRPC router and agents should go through the same permission checks as your users.
 
 ## Quickstart
 
@@ -197,7 +207,7 @@ The chat uses a scripted model by default (no key, no network). Set `ANTHROPIC_A
 The five packages are released together, all at 0.1.0. This section is the release note for 0.1.0; the changelogs start with the next release.
 
 - `@trpc-mcp/core`: the tool registry. Only procedures with `meta.mcp.expose: true` become tools. Inputs and outputs get JSON Schemas from Zod 3 or 4, a `policy` hook runs on every list and call, and errors are sanitized. Calls go through `createCaller`, with progress, cancellation and timeouts. `mcpProcedure` and `callTool` give typed tool names.
-- `@trpc-mcp/mcp`: MCP servers over stdio (`serveStdio`) and stateless Streamable HTTP (`createHttpHandler`), for 2025-era and 2026-07-28 clients.
+- `@trpc-mcp/mcp`: MCP servers over stdio (`serveStdio`) and stateless Streamable HTTP (`createHttpHandler`), for 2025-era and 2026-07-28 clients. The HTTP handler checks `Host` and `Origin` against DNS rebinding (loopback by default).
 - `@trpc-mcp/ai-sdk`: `toAiSdkTools`, the same tools as an AI SDK 7 `ToolSet`.
 - `@trpc-mcp/otel`: `withTracing`, one OpenTelemetry span per tool call.
 - `@trpc-mcp/tasks-bullmq`: a Redis task store and a BullMQ executor, so durable tasks survive restarts.
