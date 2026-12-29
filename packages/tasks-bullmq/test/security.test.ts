@@ -4,6 +4,7 @@
  * no task data outliving its TTL. Real Redis; skipped when unreachable.
  */
 
+import { createHash } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { principalKey, type TaskPrincipal } from "@trpc-mcp/core";
 import { RedisTaskStore } from "../src/redis-store.js";
@@ -111,5 +112,85 @@ describe.skipIf(!up)("RedisTaskStore security", () => {
     expect(text).not.toContain("s3cr3t");
     expect(text).not.toContain("alice");
     expect(text).not.toContain("t1");
+  });
+});
+
+// Run 5 (reports/run-5/CODE_REVIEW.md B2): PEXPIREAT takes whole milliseconds,
+// and a Lua script that fails keeps the writes it already made. A retention
+// such as 90000.5 or Infinity made settle, cancel and reconcile throw after
+// the task was already terminal, so finished tasks kept their quota slots; a
+// huge TTL left the task hash, input included, without any expiry.
+describe.skipIf(!up)("RedisTaskStore expiry values Redis cannot store", () => {
+  const indexKey = (scope: string, principal: TaskPrincipal) =>
+    `${prefix}${scope}owner:${createHash("sha1").update(principalKey(principal)).digest("hex")}`;
+
+  for (const retentionMs of [90_000.5, 3_600_000 * 1.1]) {
+    it(`retentionMs ${retentionMs} is rounded down, so settle, cancel and reconcile run to the end`, async () => {
+      const scope = `fraction-${retentionMs}:`;
+      const s = new RedisTaskStore({
+        redis: redis as NonNullable<typeof redis>,
+        prefix: `${prefix}${scope}`,
+        retentionMs,
+        maxActiveTasksPerPrincipal: 3,
+      });
+      const p: TaskPrincipal = { id: "fraction" };
+      const make = () =>
+        s.create({ tool: "report", toolType: "mutation", input: {}, principal: p, ttlMs: 60_000 });
+      const settled = await make();
+      const cancelled = await make();
+      const lost = await make();
+
+      await s.claim(settled.taskId, lease());
+      expect(
+        await s.settle(settled.taskId, lease(), {
+          kind: "completed",
+          result: { ok: true, data: 1, durationMs: 1 },
+        }),
+      ).toBe(true);
+      expect(await s.cancel(cancelled.taskId, principalKey(p))).toBe(true);
+      await s.claim(lost.taskId, lease("dying", 50));
+      await sleep(100);
+      expect((await s.reconcile({ unclaimedAfterMs: 60_000 })).interrupted).toEqual([lost.taskId]);
+
+      // Every script finished: the quota index is empty and each result got the retention.
+      expect(await redis?.zcard(indexKey(scope, p))).toBe(0);
+      await expect(make()).resolves.toBeDefined();
+      for (const task of [settled, cancelled, lost]) {
+        const taskKey = `${prefix}${scope}task:${task.taskId}`;
+        expect(await redis?.hget(taskKey, "ttlMs")).toMatch(/^\d+$/);
+        expect(await redis?.pttl(taskKey)).toBeGreaterThan(Math.floor(retentionMs) - 5_000);
+        expect(Number.isInteger((await s.get(task.taskId, principalKey(p)))?.ttlMs)).toBe(true);
+      }
+    });
+  }
+
+  it("refuses retention and TTL values Redis cannot store, before anything is written", async () => {
+    const scope = "range:";
+    for (const retentionMs of [Number.POSITIVE_INFINITY, Number.NaN, -1, 1e300]) {
+      expect(
+        () =>
+          new RedisTaskStore({
+            redis: redis as NonNullable<typeof redis>,
+            prefix: `${prefix}${scope}`,
+            retentionMs,
+          }),
+      ).toThrow(RangeError);
+    }
+    const s = new RedisTaskStore({
+      redis: redis as NonNullable<typeof redis>,
+      prefix: `${prefix}${scope}`,
+    });
+    for (const ttlMs of [Number.MAX_VALUE, 1e19]) {
+      await expect(
+        s.create({ tool: "report", toolType: "query", input: {}, principal: owner, ttlMs }),
+      ).rejects.toBeInstanceOf(RangeError);
+    }
+    let left = 0;
+    for await (const keys of (redis as NonNullable<typeof redis>).scanStream({
+      match: `${prefix}${scope}*`,
+    })) {
+      left += (keys as string[]).length;
+    }
+    expect(left).toBe(0);
   });
 });

@@ -340,11 +340,12 @@ class RedisTaskStore implements TaskStore {
 interface RedisTaskStoreOptions {
   redis: RedisLike;
   prefix?: string;                     // default "trpc-mcp:tasks:"
-  retentionMs?: number;                // default 1 hour
+  retentionMs?: number;                // default 1 hour; rounded down; RangeError unless finite and 0 to Number.MAX_SAFE_INTEGER (run 5)
   createTaskId?: () => string;         // default crypto.randomUUID(); ids must match [A-Za-z0-9_-]{1,128}
   maxActiveTasksPerPrincipal?: number; // default 10; Infinity turns the quota off
   reconcileBatchSize?: number;         // ZSCAN COUNT per reconcile script, default 100
 }
+// RedisTaskStore.create also throws a RangeError for ttlMs above Number.MAX_SAFE_INTEGER (run 5), before anything is written.
 interface RedisLike { eval(script, numKeys, ...args): Promise<unknown>; hgetall(key): Promise<Record<string, string>> }
 class BullMqTaskExecutor implements TaskExecutor {
   constructor(o: BullMqTaskExecutorOptions);

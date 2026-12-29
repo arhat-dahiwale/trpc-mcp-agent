@@ -35,7 +35,11 @@ export interface RedisTaskStoreOptions {
   redis: RedisLike;
   /** Key prefix. Default `trpc-mcp:tasks:`. */
   prefix?: string;
-  /** How long a finished task stays readable, ms. Default 1 hour. */
+  /**
+   * How long a finished task stays readable, ms. Default 1 hour. Rounded down
+   * to whole milliseconds; the constructor throws a `RangeError` unless it is
+   * finite and from 0 to `Number.MAX_SAFE_INTEGER`.
+   */
   retentionMs?: number;
   /** Task id factory. Default `crypto.randomUUID()`. Ids must match `[A-Za-z0-9_-]+` (they are BullMQ job ids). */
   createTaskId?: () => string;
@@ -221,7 +225,15 @@ export class RedisTaskStore implements TaskStore {
   constructor(options: RedisTaskStoreOptions) {
     this.#redis = options.redis;
     this.#prefix = options.prefix ?? "trpc-mcp:tasks:";
-    this.#retentionMs = options.retentionMs ?? DEFAULT_RETENTION_MS;
+    const retentionMs = options.retentionMs ?? DEFAULT_RETENTION_MS;
+    // PEXPIREAT takes whole milliseconds, and a Lua script that fails keeps the
+    // writes it already made, so an unusable value must never reach a script.
+    if (!Number.isFinite(retentionMs) || retentionMs < 0 || retentionMs > Number.MAX_SAFE_INTEGER) {
+      throw new RangeError(
+        "retentionMs must be a finite number from 0 to Number.MAX_SAFE_INTEGER.",
+      );
+    }
+    this.#retentionMs = Math.floor(retentionMs);
     this.#createTaskId = options.createTaskId ?? (() => globalThis.crypto.randomUUID());
     this.#maxActive = options.maxActiveTasksPerPrincipal ?? DEFAULT_MAX_ACTIVE_TASKS_PER_PRINCIPAL;
     assertValidTaskQuota(this.#maxActive);
@@ -264,6 +276,10 @@ export class RedisTaskStore implements TaskStore {
 
   async create(params: CreateTaskParams): Promise<TaskView> {
     assertValidTtl(params.ttlMs);
+    // Larger deadlines are not integers Redis accepts: the hash would stay without expiry.
+    if (params.ttlMs > Number.MAX_SAFE_INTEGER) {
+      throw new RangeError("Task ttlMs must not exceed Number.MAX_SAFE_INTEGER.");
+    }
     const taskId = this.#createTaskId();
     if (!TASK_ID_PATTERN.test(taskId)) throw new Error("Task ids must match [A-Za-z0-9_-]+.");
     const created = await this.#redis.eval(
