@@ -23,7 +23,11 @@ export interface InMemoryTaskStoreOptions {
   now?: () => number;
   /** Task id factory. Default `crypto.randomUUID()` (122 random bits). */
   createTaskId?: () => string;
-  /** How long a finished task stays readable, ms. Default 1 hour. */
+  /**
+   * How long a finished task stays readable, ms. Default 1 hour. The
+   * constructor throws a `RangeError` unless it is finite and from 0 to
+   * `Number.MAX_SAFE_INTEGER`.
+   */
   retentionMs?: number;
   /**
    * Working tasks one principal may own at a time; `create` throws
@@ -75,6 +79,24 @@ export function assertValidTtl(ttlMs: number): void {
   }
 }
 
+/**
+ * A copy of `result`, or, when it holds something that cannot be copied (a
+ * function, a symbol), the fixed tool error the MCP adapter answers for a
+ * result it cannot serialize. Throwing here instead would leave a finished
+ * task to end "Task interrupted".
+ */
+function copyResult(result: ToolCallResult): ToolCallResult {
+  try {
+    return structuredClone(result);
+  } catch {
+    return {
+      ok: false,
+      error: { code: "INTERNAL", message: "The tool result could not be serialized." },
+      durationMs: result.durationMs,
+    };
+  }
+}
+
 function toView(record: TaskRecord): TaskView {
   return {
     taskId: record.taskId,
@@ -106,7 +128,14 @@ export class InMemoryTaskStore implements TaskStore {
   constructor(options: InMemoryTaskStoreOptions = {}) {
     this.#now = options.now ?? Date.now;
     this.#createTaskId = options.createTaskId ?? (() => globalThis.crypto.randomUUID());
-    this.#retentionMs = options.retentionMs ?? DEFAULT_RETENTION_MS;
+    const retentionMs = options.retentionMs ?? DEFAULT_RETENTION_MS;
+    // Infinity would reach the wire as a null ttlMs, and NaN would never expire.
+    if (!(retentionMs >= 0 && retentionMs <= Number.MAX_SAFE_INTEGER)) {
+      throw new RangeError(
+        "retentionMs must be a finite number from 0 to Number.MAX_SAFE_INTEGER.",
+      );
+    }
+    this.#retentionMs = retentionMs;
     this.#maxActive = options.maxActiveTasksPerPrincipal ?? DEFAULT_MAX_ACTIVE_TASKS_PER_PRINCIPAL;
     assertValidTaskQuota(this.#maxActive);
   }
@@ -266,8 +295,9 @@ export class InMemoryTaskStore implements TaskStore {
     }
     if (record.leaseExpiresAt !== undefined && this.#now() > record.leaseExpiresAt) return false;
     if (outcome.kind === "completed") {
-      record.result = structuredClone(outcome.result);
-      record.statusMessage = outcome.result.ok ? "Completed" : "Completed with a tool error";
+      const result = copyResult(outcome.result);
+      record.result = result;
+      record.statusMessage = result.ok ? "Completed" : "Completed with a tool error";
       this.#terminate(record, "completed");
     } else if (outcome.kind === "cancelled") {
       record.statusMessage = "Cancelled";

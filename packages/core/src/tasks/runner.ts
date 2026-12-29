@@ -17,11 +17,14 @@ export interface TaskRunnerOptions<Ctx> {
   createTaskContext: CreateTaskContext<Ctx>;
   /** Default: a random id per runner. */
   workerId?: string;
-  /** Lease length, ms. Default 30 s. */
+  /** Lease length, ms, from 1 to 2147483647. Default 30 s. */
   leaseMs?: number;
-  /** Heartbeat interval, ms. Default `leaseMs / 3`. */
+  /** Heartbeat interval, ms: at least 1 and less than `leaseMs`. Default `leaseMs / 3`, at least 10. */
   heartbeatMs?: number;
 }
+
+/** The longest delay timers honour; Node turns a longer or NaN one into 1 ms. */
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 
 const CONTEXT_FAILED: ToolCallResult = {
   ok: false,
@@ -39,11 +42,27 @@ const CONTEXT_FAILED: ToolCallResult = {
  *   `ctx.mcp.signal` and waits for the procedure (D5).
  * - A lost lease means another party settled the task (`interrupted`); the
  *   runner then stops without writing.
+ *
+ * @throws RangeError when `leaseMs` is not from 1 to 2147483647 ms, or the
+ *   heartbeat is not at least 1 ms and shorter than the lease.
  * @experimental
  */
 export function createTaskRunner<Ctx>(options: TaskRunnerOptions<Ctx>): TaskRunner {
   const leaseMs = options.leaseMs ?? 30_000;
+  // NaN fails both comparisons: its heartbeat would fire every millisecond,
+  // and a NaN lease never compares as expired.
+  if (!(leaseMs >= 1 && leaseMs <= MAX_TIMER_DELAY_MS)) {
+    throw new RangeError(
+      `createTaskRunner: leaseMs must be a number of milliseconds from 1 to ${MAX_TIMER_DELAY_MS}.`,
+    );
+  }
   const heartbeatMs = options.heartbeatMs ?? Math.max(10, Math.floor(leaseMs / 3));
+  // A beat as long as the lease lets it lapse between beats.
+  if (!(heartbeatMs >= 1 && heartbeatMs < leaseMs)) {
+    throw new RangeError(
+      "createTaskRunner: heartbeatMs must be at least 1 ms and less than leaseMs (by default it is a third of leaseMs, at least 10 ms).",
+    );
+  }
   const lease: WorkerLease = {
     workerId: options.workerId ?? `worker-${globalThis.crypto.randomUUID()}`,
     leaseMs,

@@ -60,6 +60,11 @@ export function normalizePrincipal(value: unknown): TaskPrincipal {
     }
     claims = {};
     for (const [key, claim] of Object.entries(raw.claims as Record<string, unknown>)) {
+      // JSON.parse makes "__proto__" an own key; assigning it below would
+      // replace the copy's prototype and drop the claim without a word.
+      if (key === "__proto__") {
+        throw new TaskPrincipalError('Task principal claims may not be named "__proto__".');
+      }
       if (!isClaimValue(claim)) {
         throw new TaskPrincipalError(
           `Task principal claim "${key}" is not a string, number, boolean or string[].`,

@@ -434,3 +434,73 @@ describe("registry additions for tasks", () => {
     await open("await2");
   });
 });
+
+// Run 6: option and value checks from reports/run-5/CODE_REVIEW.md.
+describe("runner and store options that cannot work", () => {
+  // N3: a NaN lease made the heartbeat fire every millisecond and the stored
+  // lease never expire; a heartbeat as long as the lease let it lapse between
+  // beats, so live tasks were interrupted.
+  it("createTaskRunner refuses leases and heartbeats that cannot work", () => {
+    const { store, registry } = setup();
+    const runner = (leaseMs?: number, heartbeatMs?: number) =>
+      createTaskRunner<Ctx>({
+        store,
+        registry,
+        createTaskContext: (p) => ({ userId: p.id }),
+        ...(leaseMs !== undefined ? { leaseMs } : {}),
+        ...(heartbeatMs !== undefined ? { heartbeatMs } : {}),
+      });
+    for (const leaseMs of [Number.NaN, 0, -1, Number.POSITIVE_INFINITY, 2 ** 31]) {
+      expect(() => runner(leaseMs), `leaseMs ${leaseMs}`).toThrow(/leaseMs must be/);
+    }
+    for (const heartbeatMs of [Number.NaN, 0, -5, 1000, 1500, Number.POSITIVE_INFINITY]) {
+      expect(() => runner(1000, heartbeatMs), `heartbeatMs ${heartbeatMs}`).toThrow(
+        /heartbeatMs must be/,
+      );
+    }
+    // The default beat, a third of the lease and at least 10 ms, must fit as well.
+    expect(() => runner(10)).toThrow(RangeError);
+    expect(() => runner()).not.toThrow();
+    expect(() => runner(30)).not.toThrow();
+    expect(() => runner(1000, 999)).not.toThrow();
+  });
+
+  // N6: with Infinity, finished tasks carried ttlMs Infinity (null on the
+  // wire); with NaN they never expired.
+  it("InMemoryTaskStore refuses a retentionMs it cannot apply", () => {
+    for (const retentionMs of [Number.POSITIVE_INFINITY, Number.NaN, -1, 1e300]) {
+      expect(() => new InMemoryTaskStore({ retentionMs }), String(retentionMs)).toThrow(
+        /retentionMs must be/,
+      );
+    }
+    expect(() => new InMemoryTaskStore({ retentionMs: 0 })).not.toThrow();
+  });
+
+  // N9, in memory: structuredClone refuses a function or a symbol, so settle
+  // threw and the finished task ended "Task interrupted" when its lease lapsed.
+  it("InMemoryTaskStore keeps a fixed tool error for a result it cannot copy", async () => {
+    const store = new InMemoryTaskStore();
+    const lease = { workerId: "w", leaseMs: 1000 };
+    for (const data of [() => 1, Symbol("s"), { nested: () => 1 }]) {
+      const task = await store.create({
+        tool: "add",
+        toolType: "mutation",
+        input: {},
+        principal: alice,
+        ttlMs: 60_000,
+      });
+      await store.claim(task.taskId, lease);
+      const result = { ok: true as const, data, durationMs: 2 };
+      expect(await store.settle(task.taskId, lease, { kind: "completed", result })).toBe(true);
+      expect(await store.get(task.taskId, principalKey(alice))).toMatchObject({
+        status: "completed",
+        statusMessage: "Completed with a tool error",
+        result: {
+          ok: false,
+          error: { code: "INTERNAL", message: "The tool result could not be serialized." },
+          durationMs: 2,
+        },
+      });
+    }
+  });
+});

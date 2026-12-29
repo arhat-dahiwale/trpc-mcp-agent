@@ -42,6 +42,25 @@ describe("oversized principals", () => {
       TaskPrincipalError,
     );
   });
+
+  // Run 6 (reports/run-5/CODE_REVIEW.md N11): JSON.parse makes "__proto__" an
+  // own key; copying it by assignment replaced the copy's prototype, and the
+  // claim disappeared from the stored principal without an error.
+  it("refuses a claim named __proto__ instead of dropping it", () => {
+    for (const json of [
+      '{"__proto__":["admin"]}',
+      '{"__proto__":"admin"}',
+      '{"role":"user","__proto__":true}',
+    ]) {
+      const claims = JSON.parse(json) as Record<string, unknown>;
+      expect(() => normalizePrincipal({ id: "u1", claims }), json).toThrow(
+        /claims may not be named "__proto__"/,
+      );
+    }
+    expect(normalizePrincipal({ id: "u1", claims: { constructor: "x" } }).claims).toEqual({
+      constructor: "x",
+    });
+  });
 });
 
 describe("foreign principals", () => {

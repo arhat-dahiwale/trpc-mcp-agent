@@ -178,7 +178,7 @@ interface TrpcMcpServer<TRouter, Ctx> {
 |---|---|
 | `initialize` (2025-era) / `server/discover` (2026-07-28) | Handled by the SDK; declares `tools` capability, sends name/version/instructions |
 | `tools/list` | `registry.list(ctx)`, annotations included |
-| `tools/call` | `registry.call(...)`; success returns `content: [{type:"text", text: JSON}]` (plus `structuredContent` when the tool declares an `outputSchema`); failure returns `isError: true` with `content` text `{"code","message"}` (sanitized). A result that `JSON.stringify` cannot serialize (a `BigInt`, a cycle, a throwing `toJSON`, a function) returns `isError: true` with `{"code":"INTERNAL","message":"The tool result could not be serialized."}` (since run 5), and so does such a task result in `InMemoryTaskStore`; the serializer's own message never reaches the client. `RedisTaskStore` cannot store such a result, so that task ends `failed` ("Task interrupted") once its lease lapses |
+| `tools/call` | `registry.call(...)`; success returns `content: [{type:"text", text: JSON}]` (plus `structuredContent` when the tool declares an `outputSchema`); failure returns `isError: true` with `content` text `{"code","message"}` (sanitized). A result that `JSON.stringify` cannot serialize (a `BigInt`, a cycle, a throwing `toJSON`, a function) returns `isError: true` with `{"code":"INTERNAL","message":"The tool result could not be serialized."}` (since run 5), and so does such a task result in `InMemoryTaskStore`; the serializer's own message never reaches the client. A task result that `InMemoryTaskStore` cannot copy (a function or a symbol, which `structuredClone` refuses) is stored as that same tool error (since run 6). `RedisTaskStore` cannot store such a result, so that task ends `failed` ("Task interrupted") once its lease lapses |
 | `notifications/progress` | Sent via `ctx.mcpReq.notify` when the client supplies a progress token |
 | cancellation | The SDK aborts the handler's `ctx.mcpReq.signal` (2025-era: `notifications/cancelled`; 2026-07-28 over HTTP: the client closes the request's response stream). Not delivered for 2025-era clients over **stateless HTTP**, because the cancel notification arrives as a separate request on a fresh server instance (same limit as SDK 1.x); the registry call returns `CANCELLED` and the late response is `isError: true` (the client has already moved on) |
 
@@ -292,14 +292,16 @@ interface TaskStore {
 interface TaskExecutor { submit(taskId: string): Promise<void>; start(run: TaskRunner): Promise<void>; stop(opts?: { drain?: boolean }): Promise<void> }
 
 class InMemoryTaskStore implements TaskStore    // options (InMemoryTaskStoreOptions): { now?, createTaskId?, retentionMs?, maxActiveTasksPerPrincipal? }; not restart-safe; .size for tests
+                                                // retentionMs: RangeError unless finite and 0 to Number.MAX_SAFE_INTEGER (run 6)
 class InProcessTaskExecutor implements TaskExecutor // options (InProcessTaskExecutorOptions): { concurrency? } (default 4); not restart-safe
 function createTaskRunner<Ctx>(o: TaskRunnerOptions<Ctx>): TaskRunner;
-// TaskRunnerOptions: { store; registry: Pick<ToolRegistry, "call">; createTaskContext: CreateTaskContext<Ctx>; workerId?; leaseMs? (30 s); heartbeatMs? (leaseMs / 3) }
+// TaskRunnerOptions: { store; registry: Pick<ToolRegistry, "call">; createTaskContext: CreateTaskContext<Ctx>; workerId?; leaseMs? (30 s); heartbeatMs? (leaseMs / 3, at least 10) }
+// Since run 6: RangeError unless leaseMs is 1 to 2147483647 ms and heartbeatMs is at least 1 ms and less than leaseMs.
 type CreateTaskContext<Ctx> = (principal: TaskPrincipal, info: { taskId: string; tool: string }) => Ctx | Promise<Ctx>;
 function startTaskReconciler(o: ReconcilerOptions): TaskReconciler;
 // ReconcilerOptions: { store; executor: Pick<TaskExecutor, "submit">; unclaimedAfterMs? (30 s); intervalMs? (10 s) }
 // TaskReconciler: { runOnce(): Promise<{ resubmitted; interrupted; expired }>; stop(): void }
-function normalizePrincipal(value: unknown): TaskPrincipal; // plain JSON only, <= MAX_PRINCIPAL_SIZE (4096 UTF-8 bytes); else TaskPrincipalError
+function normalizePrincipal(value: unknown): TaskPrincipal; // plain JSON only, <= MAX_PRINCIPAL_SIZE (4096 UTF-8 bytes), no claim named "__proto__" (run 6); else TaskPrincipalError
 function principalKey(p: TaskPrincipal): string;          // ownership key: tenantId + id
 const MAX_PRINCIPAL_SIZE = 4096;
 class TaskPrincipalError extends Error {}
