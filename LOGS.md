@@ -946,3 +946,116 @@ Not covered: GitHub Discussions in full (sign-in only), Discord, Reddit and X.
 - Nothing was published, tagged or released.
 - The local test containers and the compose stack are stopped (volumes kept); no background processes are left.
 
+
+---
+## Session 22: 2026-12-29 | Kiro (unattended run) | run-6: pre-release fixes
+**Goal:** Under the brief's hard limits (never merge or mark ready PR #2, never push to `main`, never publish except `--dry-run`, never touch npm, never tag, force-push, delete remote branches or change settings, never post anything):
+- fast-forward `overnight/release-prep` to the run-5 reports;
+- fix N1 and N5 from `reports/run-5/CODE_REVIEW.md` test-first;
+- reposition the READMEs, landing hero and announcement;
+- fix the cheap remaining findings and list the rest;
+- rerun every check, get CI green, update PR #2, and report in `reports/run-6/OVERNIGHT.md`.
+
+Branch `overnight/release-prep`, from 81a92ec, fast-forwarded to 0896cf8.
+**Context read:**
+- AGENTS.md, PHASES.md, `reports/README.md`, LOGS.md (Sessions 19 to 21), and the run-5 reports `CODE_REVIEW.md`, `DEMAND_CHECK.md`, `OVERNIGHT.md` and `RELEASE_RUNBOOK.md`;
+- DURABLE_TASKS.md (D6, open problems A and B);
+- every file changed below, plus `packages/core/src/{registry,errors,types}.ts`, `packages/core/src/tasks/*`, `packages/mcp/src/{http,server,stdio,tasks,types}.ts`, `packages/tasks-bullmq/src/*` and their tests;
+- `examples/backend/src/{app,env}.ts`, `docker-compose.yml`, `apps/playground/next.config.ts`, `apps/landing/{content.ts,content.test.ts,app/layout.tsx,components/hero.tsx}`, `apps/docs/content/*.md`, `scripts/{smoke-tarballs,peer-matrix}.mjs`.
+**Work done:**
+- **Task 1:** `git merge --ff-only overnight/run-5-reports` and push (`81a92ec..0896cf8`).
+- **3b41e2e (N1):** `BullMqTaskExecutor.submit` removes a job whose state is `failed` before `add`. Three tests in `packages/tasks-bullmq/test/bullmq-executor.test.ts` (new), with real Redis and BullMQ workers: a rejected claim, a real stall before the claim, and the no-retry guard. Docs: API.md, the package README and the docs site.
+- **09aa539 (N5):** `createHttpHandler` gains `allowedHosts` and `allowedOrigins` (hostname lists or `"any"`, loopback by default). It answers a fixed 403 before anything else, and refuses bad entries at creation. Six tests in `packages/mcp/src/http.test.ts`. The demo backend lists `"backend"` and `PUBLIC_URL`'s hostname. Docs: API.md, ARCHITECTURE.md, SECURITY.md, both READMEs, the docs quickstart and recipes.
+- **1f1288e (positioning):** the root and five package READMEs, `docs/ANNOUNCE.md`, the docs home page, the landing hero and metadata, and the landing test.
+- **b9a60d9 (N2, N4, N12)**, with the eras stdio test fix folded in before the push:
+  - `meta.mcp.timeoutMs` is range-checked at creation;
+  - a call cancelled before its procedure starts never starts it;
+  - `call` survives a throwing `errorFormatter` or context getter.
+- **dbcf921 (N3, N6, N9 in memory, N11):**
+  - runner lease and heartbeat checks;
+  - `InMemoryTaskStore` retention check;
+  - an unclonable result stored as the fixed tool error;
+  - a `__proto__` claim refused.
+- **adda0ef (N7, N14):** task options checked when the entry point is created; a failing prebuilt context answered instead of built twice (`prebuildContext` replaces `contextOrUndefined`, which was internal).
+- **4375146 (N8, N9 in Redis, N10):** sub-millisecond TTLs refused; an unserializable result stored as the fixed tool error; integer task ids refused, as BullMQ does.
+- **d0399d6:** README "Known limitations" (N13, N15, no task handle without the extension, exact allowlists); SECURITY_REVIEW.md "Update after run 6".
+- **313db07:** behind a Host-rewriting proxy, the Origin check is what refuses rebinding (API.md, recipes).
+- **29894c4:** `docs/ANNOUNCE.md` gives core's size as about 7 KB.
+- **PR #2:** description replaced through `PATCH /repos/arhat-dahiwale/trpc-mcp-agent/pulls/2` at 2026-12-29T16:22:28Z: HTTP 200, the returned body identical to the text sent (6,145 characters), still a draft, head 29894c4.
+- **This commit:** `reports/run-6/OVERNIGHT.md`, `reports/README.md`, PHASES.md (a run-6 section and the Phase 9 note), the run-6 note in `reports/run-5/RELEASE_RUNBOOK.md`, and this entry.
+**Dependencies added/removed:** none. The new tests import `Queue` and `Worker` from `bullmq`, already a dev dependency of `@trpc-mcp/tasks-bullmq`.
+**Library and service APIs verified:**
+- **MCP spec 2026-07-28,** Streamable HTTP, "Security & Endpoint":
+  - Origin must be validated on all incoming connections, and a present, invalid Origin answered with 403; the body may be a JSON-RPC error with no id;
+  - local servers should bind to localhost, and servers should authenticate.
+- **@modelcontextprotocol/server 2.6.0,** `dist/index.mjs` lines 1388-1555:
+  - `validateHostHeader` (missing Host refused, parsed with `new URL`, port-agnostic, case-insensitive) and `validateOriginHeader` (missing passes; `null` or unparsable refused; `<scheme>://*` for non-web schemes);
+  - `localhostAllowedHostnames()` and `localhostAllowedOrigins()` both return `localhost`, `127.0.0.1` and `[::1]`;
+  - `hostHeaderValidationResponse` and `originValidationResponse` answer 403 with `-32000` and a message that echoes the header;
+  - `index.d.mts` exports all of them.
+- **bullmq 6.5.4:**
+  - `moveStalledJobsToWait-9.lua`: past `maxStalledCount`, a job gets `defa` "job stalled more than allowable limit" and goes back to wait;
+  - `worker.js` `processJob`: `getUnrecoverableErrorMessage` leads to `handleFailed` and `moveToFailed`, without calling the processor;
+  - `Queue.getJobState`, and `Queue.remove`, which returns 1, or 0 when the job is locked;
+  - `Worker.startStalledCheckTimer` is public, and there is a `skipStalledCheck` option;
+  - `queue.js` `addJob`: "JobId cannot be '0' or start with '0:'"; `job.js`: "Custom Id cannot be integers" when `${parseInt(id, 10)} === id`;
+  - `close(force)` stops lock renewal without waiting for the processor.
+- **bullmq 6.9.3,** through `pnpm peer-matrix bullmq-latest`: the five packages' 278 tests pass, the N1 tests included.
+- **Node 24.2.0:**
+  - `new Request(url)` has no `host` header, and one given a `host` header keeps it;
+  - `new URL("http://[::1]:3000").hostname` is `[::1]`, and `LOCALHOST:80` gives `localhost`.
+- **npm registry READMEs** (2026-12-29): `trpc-to-mcp` 2.1.0, `@upstash/mcp-toolkit` 0.3.1, `mcp-durable-tasks` 0.6.1, and what each says it does and lacks.
+- **GitHub REST:** runs by `head_sha`, run jobs, job logs (302 to a signed URL), `GET` and `PATCH` `pulls/2`.
+**Verification:**
+- **Failing tests first:**
+  - N1: 3/3 failed, the task left `working`;
+  - N5: 5 of the 6 failed (the old handler answered 200, and accepted entries that could never match);
+  - N2, N4 and N12: 4/4 failed (with `awaitProcedure`, the pre-aborted mutation even reported success);
+  - N3, N6, N9 in memory and N11: 4/4 failed;
+  - N7 and N14: 3 failed (no `RangeError` at creation; two context builds per request with tasks on);
+  - N8, N9 in Redis and N10: 3/3 failed (`Task was not stored.`, `Do not know how to serialize a BigInt`, a stored "123");
+  - all passed after the fixes, and the N1 file passed five times in a row.
+- **Uncached, on d0399d6** (Windows, Node 24.2.0, pnpm 12.31.0, `CI=true`, Redis 6399, Postgres 5439):
+  - typecheck 21/21; lint 16/16, with prettier clean; test 19/19 (338 passed, 0 skipped); build 8/8; check:publish 13/13 (publint and attw clean for all five);
+  - `smoke:tarballs` 14/14 (bullmq 6.9.3);
+  - `ci:linux` (303 files): node 22.24.0, 24.24.0 and 26.15.1, all six steps, 338 tests each, 496 s.
+- **Compose:**
+  - `docker compose up --build -d` took 184 s, and Playwright passed 6/6 (1.3 min);
+  - the SDK client through the playground reached `/mcp` in both eras (6 tools, `notes_search` ok);
+  - `Origin: http://rebind.attacker.example:3000` got the 403, and a loopback Origin 200;
+  - `Host: rebind.attacker.example:3000` without an Origin got 200, because the rewrite sends the backend its own name;
+  - `docker compose down`, volumes kept.
+- **gitleaks 8.30.1:** `--all -m` (12 refs, 95 commits with content) and the 303-file tree: no leaks; each push's new commits scanned first.
+- **Dry-run publish,** on 313db07's tree (the same package contents as 29894c4): the Changesets command with `--dry-run`, an empty `NPM_CONFIG_USERCONFIG`, no token variables, exit 0 for all five. `pnpm size`: core 6.94 KB min+gzip.
+- **CI, all green:**
+  - 0896cf8 (52539264924, 52539273767);
+  - 09aa539 (52545589847, 52545603090);
+  - d0399d6 (52552848230, 52552860935);
+  - 313db07 (52559911266, 52559921825);
+  - 29894c4 (52561230307, 52561244162; 12 jobs, every step; logs: 338 tests per Checks job, 323 per zod 3 job, pnpm 12.31.0);
+  - no fix cycle.
+**Unattended decisions:**
+- **N1:** make the task resubmittable (the designed recovery, DURABLE_TASKS.md problem A) rather than settle it failed. The fix is in `submit` rather than the runner, because it also covers the stall case. `removeOnFail` was kept, so a failure stays visible until the re-submission.
+- **N5, the defaults:** loopback for both lists, as the brief and the MCP spec suggest, failing closed with a fixed message.
+- **N5, missing Host:** not checked, for in-process `Request`s; browsers always send Host, and the Origin check still applies.
+- **N5, the rest:** the SDK's validators are reused, but with this package's own 403 body, so no value is echoed. Entries are validated at creation, and `"any"` is the opt-out (`false` would read as "nothing allowed"). The backend lists the name its proxy sends.
+- **N9:** fixed in both stores, with the fixed message duplicated as a literal in core and tasks-bullmq rather than added as a new export.
+- **N10:** the rule mirrors BullMQ's `parseInt` check, so `"007"` still works.
+- **N14:** a stdio connection keeps retrying on its next request.
+- **Commits:** findings grouped per package (three registry fixes in one commit, four task fixes in another), instead of one commit per finding, because the edits had to be staged without interactive staging.
+- **Amends:** the unpushed N5 commit was reworded from a file, because PowerShell had eaten its quotes. The eras test fix was folded into the unpushed N4 commit.
+- **Changesets:** none, as in Sessions 19 and 21, so the first release stays 0.1.0.
+- **Extra checks:** `pnpm peer-matrix bullmq-latest`, because users will get bullmq 6.9.x; the dry-run publish (allowed by the brief), so the runbook's rehearsed head could honestly move.
+- **npm:** not queried at all.
+- **Runbook:** a run-6 note at the top of `reports/run-5/RELEASE_RUNBOOK.md`; the prompt renumbered run 7 (it named `reports/run-6` and `overnight/run-6-reports`); `REHEARSED_HEAD` set to 29894c4, and `EXPECTED_HEAD` made a placeholder the human fills in. The run-5 state table was left as the record.
+- **PR #2:** PATCHed before the report commit, so this entry can record the result. The body points to the reports by path, not SHA.
+- **Docker:** dangling images not pruned (other projects' images); the older `trpc-mcp-ci-*` temp folders from earlier runs left alone.
+**Problems / blockers:** none blocked. Slips, each fixed at once:
+- one commit message lost its quotes to PowerShell (reworded from a file before the push);
+- one test run started while edits to the same file were still being applied (rerun);
+- my first log-count script missed the ANSI colour codes in the CI logs (stripped);
+- the eras stdio cancellation test failed once under turbo's parallel load after N4 (it now waits for the procedure to start).
+**Status:** completed.
+- `overnight/release-prep` pushed (`81a92ec..29894c4`, then this commit).
+- PR #2 is still a draft and not merged; `main` is untouched at 217dca8. Nothing was published, tagged or released.
+- The local test containers and the compose stack are stopped (volumes kept); no background processes are left; this run's temp files are deleted.

@@ -136,7 +136,7 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 - [x] Bundle size and treeshaking check (core 6.60 KB min+gzip after run 3, 6.23 KB in run 1, vs 15 KB limit; `pnpm size`)
 - [x] Peer dependency range verification matrix (`pnpm peer-matrix`: zod 3/4, tRPC 11.37, ai 7.1, bullmq 6.7; all pass)
 - [x] Changesets release PR flow (.github/workflows/release.yml, written, not run)
-- [ ] Publish with provenance (run 5 rehearsed every step up to the upload, and wrote the steps and a post-token prompt in [`reports/run-5/RELEASE_RUNBOOK.md`](./reports/run-5/RELEASE_RUNBOOK.md); workflow ready; pack + publish --dry-run pass for all 5 packages; human publishes. Since the run-4 follow-up there are no pending changesets, so merging to `main` with `NPM_TOKEN` set publishes all five at 0.1.0. Since the second follow-up, `release.yml` requests provenance with `PNPM_CONFIG_PROVENANCE`, the setting pnpm 12 reads; signing is only testable by publishing)
+- [ ] Publish with provenance (run 5 rehearsed every step up to the upload, and wrote the steps and a post-token prompt in [`reports/run-5/RELEASE_RUNBOOK.md`](./reports/run-5/RELEASE_RUNBOOK.md); run 6 repeated the dry run on 29894c4 and updated the prompt's heads; workflow ready; pack + publish --dry-run pass for all 5 packages; human publishes. Since the run-4 follow-up there are no pending changesets, so merging to `main` with `NPM_TOKEN` set publishes all five at 0.1.0. Since the second follow-up, `release.yml` requests provenance with `PNPM_CONFIG_PROVENANCE`, the setting pnpm 12 reads; signing is only testable by publishing)
 - [ ] Announce (GitHub release, MCP and tRPC communities) - draft in docs/ANNOUNCE.md; human posts
 
 ## Hardening (run 2, before release)
@@ -204,6 +204,15 @@ Report: [`reports/run-5/OVERNIGHT.md`](./reports/run-5/OVERNIGHT.md), on the bra
   - gitleaks clean; five E404 on npm; `release.yml` checked and its skip path run;
   - `NPM_TOKEN` absent; the publish command passes as a dry run.
 - [x] 6. Release runbook with a self-contained post-token prompt ([`RELEASE_RUNBOOK.md`](./reports/run-5/RELEASE_RUNBOOK.md))
+
+## Pre-release fixes, run 6 (2026-12-29)
+Report: [`reports/run-6/OVERNIGHT.md`](./reports/run-6/OVERNIGHT.md).
+- [x] 1. `overnight/release-prep` fast-forwarded to `overnight/run-5-reports` (0896cf8) and pushed; the run-5 reports are part of PR #2
+- [x] 2. N1: a task whose BullMQ job failed before its claim is re-submitted instead of staying `working` (3b41e2e; real Redis and BullMQ tests, failing first; no task is claimed twice)
+- [x] 3. N5: `createHttpHandler` `allowedHosts` and `allowedOrigins`, loopback by default, 403 with a fixed message (09aa539); spec and SDK 2.6.0 verified first; documented in API.md, the READMEs and the docs site
+- [x] 4. Positioning: the READMEs, the landing hero and `docs/ANNOUNCE.md` lead with the tRPC adapter, mark durable tasks experimental, and compare with `trpc-to-mcp`, `@upstash/mcp-toolkit` and `mcp-durable-tasks` (1f1288e)
+- [x] 5. N2 to N4, N6 to N12 and N14 fixed with failing tests first; N13 and N15 listed in the README's "Known limitations"
+- [x] 6. All checks uncached (338 tests, 0 skipped), `smoke:tarballs` 14/14, `ci:linux` on Node 22, 24 and 26, Playwright 6/6, gitleaks clean, CI green with no fix cycle (12 jobs), PR #2 description replaced; core 6.94 KB min+gzip
 
 ## Backlog
 - tRPC subscriptions

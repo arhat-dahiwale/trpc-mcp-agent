@@ -2,6 +2,8 @@
 
 Written by run 5 on 2026-12-29. **Merging PR #2 is the release**: `main` has no pending changesets, so the push that the merge creates makes `.github/workflows/release.yml` publish `@trpc-mcp/core`, `ai-sdk`, `mcp`, `otel` and `tasks-bullmq` at 0.1.0, as soon as the `NPM_TOKEN` repository secret exists.
 
+> **Updated by run 6 (2026-12-29).** Run 6 fast-forwarded `overnight/release-prep` to the run-5 reports, so they are now part of PR #2 (step 4's first decision is settled), and added the fixes in [reports/run-6/OVERNIGHT.md](../run-6/OVERNIGHT.md). The table below is run 5's record and names an old head. Run 6 verified and rehearsed `29894c4b8938d808e944cb33d8442fb7007b80a1` (29894c4): every check, CI, the publish command with `--dry-run`, and `release.yml` unchanged since 81a92ec. The branch head is run 6's report commit on top of it, which changes only `reports/`, `LOGS.md` and `PHASES.md`. The prompt below now uses that rehearsed commit, and calls itself run 7, because this run was run 6: set `EXPECTED_HEAD` to the PR head before pasting.
+
 ## State when this was written
 
 | Item | Value |
@@ -83,12 +85,12 @@ Do them in this order. Steps 1 to 4 need you. Steps 5 to 9 can be done by hand, 
 
 ## Prompt for a fresh Kiro session (post-token part only)
 
-Paste everything between the two lines below. Before pasting, edit `EXPECTED_HEAD` if you changed `overnight/release-prep` on purpose, for example by fast-forwarding it to the run-5 reports.
+Paste everything between the two lines below. Before pasting, replace the `EXPECTED_HEAD` placeholder with the full SHA of PR #2's head, the commit you reviewed (run 6 edited this paragraph and the prompt's parameters, number and report paths).
 
 ---
 
 ```text
-UNATTENDED RUN 6 (first release: gate checks, merge PR #2, watch the release, verify
+UNATTENDED RUN 7 (first release: gate checks, merge PR #2, watch the release, verify
 the packages). You have no memory of this project. Nobody is available to answer
 questions or approve anything until morning. Never ask me anything and never wait
 for a permission. If a command is blocked or needs approval, rewrite it (file edit
@@ -98,8 +100,8 @@ and move on.
 PARAMETERS
 - REPO: arhat-dahiwale/trpc-mcp-agent (https://github.com/arhat-dahiwale/trpc-mcp-agent)
 - PR: #2, head branch overnight/release-prep, base main
-- EXPECTED_HEAD: 81a92ecd501a21612a5de213f6b8e0c729983ec4
-- REHEARSED_HEAD: 81a92ecd501a21612a5de213f6b8e0c729983ec4 (run 5 rehearsed the release on it)
+- EXPECTED_HEAD: <full SHA of the PR #2 head you reviewed; after run 6, its report commit>
+- REHEARSED_HEAD: 29894c4b8938d808e944cb33d8442fb7007b80a1 (run 6 rehearsed the release on it)
 - EXPECTED_MAIN: 217dca853b7c4a629793b7304323b122259125e1
 - PACKAGES: @trpc-mcp/core, @trpc-mcp/ai-sdk, @trpc-mcp/mcp, @trpc-mcp/otel,
   @trpc-mcp/tasks-bullmq, all at 0.1.0
@@ -116,9 +118,8 @@ PROJECT CONTEXT
   created the @trpc-mcp npm organisation and added an npm granular token as the
   repository secret NPM_TOKEN.
 - Orient first: read AGENTS.md, PHASES.md, reports/README.md, the last 3 entries of
-  LOGS.md, and, if they are on the branch, reports/run-5/RELEASE_RUNBOOK.md and
-  reports/run-5/OVERNIGHT.md (they may only exist on the branch
-  overnight/run-5-reports; read them there with git show if needed). If anything
+  LOGS.md, reports/run-5/RELEASE_RUNBOOK.md, reports/run-5/OVERNIGHT.md and
+  reports/run-6/OVERNIGHT.md (all on the branch since run 6). If anything
   contradicts this prompt, trust the repo, note the difference in the report, and
   do not merge.
 
@@ -143,7 +144,7 @@ AUTHORISATION (explicit, from the repository owner)
   delete the download at the end. Never print, store, log or commit a token.
 - You may mark PR #2 ready for review and merge PR #2 into main AS A MERGE COMMIT,
   once and only after every gate check below passes. You may push one new branch,
-  overnight/run-6-reports, for the report.
+  overnight/run-7-reports, for the report.
 
 HARD LIMITS (these override everything above)
 - Merge nothing but PR #2, never with squash or rebase, never with --admin, never
@@ -238,8 +239,8 @@ TASKS, in order
       how). Record the tool result.
    Delete the temp project afterwards.
 
-6. Report. Create the branch overnight/run-6-reports from origin/main (or from
-   overnight/release-prep if nothing was merged), write reports/run-6/RELEASE.md
+6. Report. Create the branch overnight/run-7-reports from origin/main (or from
+   overnight/release-prep if nothing was merged), write reports/run-7/RELEASE.md
    (a row per task and gate with status, the SHA or run id, and what was
    verified, plus a "what a human must still do" list: set up trusted publishing
    per package within 2 days of configuring it, delete the npm token and the
