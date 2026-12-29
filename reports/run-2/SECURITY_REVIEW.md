@@ -152,3 +152,12 @@ The README's worker built `createToolRegistry({ router, createContext })` withou
 - `pnpm audit --prod` now reports one moderate advisory: `semver` 7.8.5 through `bullmq` in the demo backend and `examples/bullmq-jobs` (fixed in 7.8.6). With dev dependencies, `pnpm audit` also reports `vite` 8.3.5 (critical, dev server only, through `vitest`), `esbuild` 0.18.20 (through `drizzle-kit`), `minimatch` 10.2.6 (through `typescript-eslint`) and `semver` 7.8.5 (through `@changesets/cli`). None of them reach the published packages. Details: [reports/run-4/OVERNIGHT.md](../run-4/OVERNIGHT.md#3-advisories).
 - **Provenance:** `release.yml` now requests it with `PNPM_CONFIG_PROVENANCE`, the variable pnpm 12 reads; the old `NPM_CONFIG_PROVENANCE` and `publishConfig.provenance` were ignored.
 - **Still open:** no global task cap, S12, S13, the audit items above, and `maxRequestBodySize` not exposed.
+## Update after run 5
+A fresh adversarial review of core, mcp and tasks-bullmq on 2026-12-29: [reports/run-5/CODE_REVIEW.md](../run-5/CODE_REVIEW.md).
+- **B1, fixed (235f579).** A tool result that `JSON.stringify` cannot serialize (a `BigInt`, a cycle, a throwing `toJSON`) made `tools/call` throw. The SDK then sent the error's message and its `data` property to the client; a probe got a connection string back this way. S1 and S2 were the same class of leak. The call now answers the tool error `INTERNAL` "The tool result could not be serialized.".
+- **B2, fixed (81a92ec).** `RedisTaskStore` passed `retentionMs` and very large `ttlMs` values to Lua unchecked. `PEXPIREAT` then failed after the script had already written: finished tasks kept their quota slots, and a huge TTL left a task's input without any expiry, which breaks S11's guarantee. Retention is now rounded down and range-checked, and out-of-range TTLs are refused before anything is written.
+- **New and open:**
+  - N1: a failed BullMQ job blocks the re-submission of its task;
+  - N5: no `Origin` or `Host` validation, and no documentation telling users to add it;
+  - N2 to N4 and N6 to N14: unchecked option values and smaller gaps.
+- **Still open:** no global task cap, S12, S13, the audit items from the second run-4 follow-up, and `maxRequestBodySize` not exposed.

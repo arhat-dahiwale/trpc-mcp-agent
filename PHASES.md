@@ -90,7 +90,7 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 - [x] T1a: swap to `@modelcontextprotocol/server` 2.x (+ `client` dev dependency), update packages, examples, docs
 - [x] T1b: serve 2026-07-28 via `createMcpHandler` and `serveStdio`; tests for both eras over HTTP and stdio, including cancellation
 - [x] Changeset
-- [ ] Demand check (D7, human)
+- [ ] Demand check (D7, human). Run 5 did the desk research ([`reports/run-5/DEMAND_CHECK.md`](./reports/run-5/DEMAND_CHECK.md)): the general problem is well documented, demand from tRPC users is unproven, and two TypeScript libraries already make MCP Tasks durable. The two posts asking developers are drafted, not sent.
 
 **Exit:** all existing tests pass on 2.x; both protocol eras tested over HTTP and stdio including cancellation; tool and error results unchanged.
 
@@ -136,7 +136,7 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 - [x] Bundle size and treeshaking check (core 6.60 KB min+gzip after run 3, 6.23 KB in run 1, vs 15 KB limit; `pnpm size`)
 - [x] Peer dependency range verification matrix (`pnpm peer-matrix`: zod 3/4, tRPC 11.37, ai 7.1, bullmq 6.7; all pass)
 - [x] Changesets release PR flow (.github/workflows/release.yml, written, not run)
-- [ ] Publish with provenance (workflow ready; pack + publish --dry-run pass for all 5 packages; human publishes. Since the run-4 follow-up there are no pending changesets, so merging to `main` with `NPM_TOKEN` set publishes all five at 0.1.0. Since the second follow-up, `release.yml` requests provenance with `PNPM_CONFIG_PROVENANCE`, the setting pnpm 12 reads; signing is only testable by publishing)
+- [ ] Publish with provenance (run 5 rehearsed every step up to the upload, and wrote the steps and a post-token prompt in [`reports/run-5/RELEASE_RUNBOOK.md`](./reports/run-5/RELEASE_RUNBOOK.md); workflow ready; pack + publish --dry-run pass for all 5 packages; human publishes. Since the run-4 follow-up there are no pending changesets, so merging to `main` with `NPM_TOKEN` set publishes all five at 0.1.0. Since the second follow-up, `release.yml` requests provenance with `PNPM_CONFIG_PROVENANCE`, the setting pnpm 12 reads; signing is only testable by publishing)
 - [ ] Announce (GitHub release, MCP and tRPC communities) - draft in docs/ANNOUNCE.md; human posts
 
 ## Hardening (run 2, before release)
@@ -188,6 +188,22 @@ Report: [`reports/run-4/OVERNIGHT.md`](./reports/run-4/OVERNIGHT.md#second-follo
 - [x] 3. Next.js 16.5.3 in `examples/http-next` (S15 fixed), hono 4.13.28, cross-spawn 7.1.2; `pnpm audit --prod` down to 1 moderate (semver through bullmq)
 - [x] 4. Landing footer fixed; corrected PR #2 description written into the report (no signed-in GitHub access to edit it)
 - [x] 5. All checks uncached (307 tests, 0 skipped), smoke:tarballs 14/14, `ci:linux` on Node 22, 24 and 26, Playwright 6/6, gitleaks clean, pushed, CI green on the first try (12 jobs)
+
+## Release preparation, run 5 (2026-12-29)
+Report: [`reports/run-5/OVERNIGHT.md`](./reports/run-5/OVERNIGHT.md), on the branch `overnight/run-5-reports`.
+- [x] 1. The machine's global pnpm is 12.31.0 (both installs were 12.8.1); the repository pin is unchanged
+- [x] 2. Adversarial review of core, mcp and tasks-bullmq ([`CODE_REVIEW.md`](./reports/run-5/CODE_REVIEW.md)). Two BLOCKING findings fixed, each with a failing test first:
+  - B1: a result `JSON.stringify` cannot serialize no longer leaks the serializer's message (235f579);
+  - B2: `RedisTaskStore` refuses retention and TTL values Redis cannot use as an expiry (81a92ec).
+  - 14 non-blocking and 2 informational findings are listed for the human.
+- [x] 3. Demand check and npm names ([`DEMAND_CHECK.md`](./reports/run-5/DEMAND_CHECK.md)): all five names unclaimed; competitors flagged; drafts not posted
+- [x] 4. PR #2 description replaced through the REST API (HTTP 200; still a draft)
+- [x] 5. Release rehearsal on 81a92ec:
+  - uncached checks (313 tests, 0 skipped), `smoke:tarballs` 14/14, `ci:linux` on Node 22, 24 and 26, and Playwright 6/6;
+  - CI green on the first try (12 jobs);
+  - gitleaks clean; five E404 on npm; `release.yml` checked and its skip path run;
+  - `NPM_TOKEN` absent; the publish command passes as a dry run.
+- [x] 6. Release runbook with a self-contained post-token prompt ([`RELEASE_RUNBOOK.md`](./reports/run-5/RELEASE_RUNBOOK.md))
 
 ## Backlog
 - tRPC subscriptions

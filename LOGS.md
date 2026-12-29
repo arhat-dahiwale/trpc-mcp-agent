@@ -835,3 +835,114 @@ pnpm --filter @trpc-mcp/examples-http-hono test
 - `ci:linux` was rerun although task 5 does not list it, because task 2 changes the pnpm it installs ("rerun everything").
 **Problems / blockers:** none blocked. The empty temp folder `run4c-prov` could not be removed while an editor terminal still had it as its working directory; its files are deleted.
 **Status:** completed. `overnight/release-prep` pushed; PR #2 still a draft and not merged; `main` untouched at 217dca8. Nothing published, tagged or released. The local test containers and the compose stack are stopped (volumes kept); no servers or watchers left running.
+---
+## Session 21: 2026-12-29 | Kiro (unattended run) | run-5: code review, demand check, release readiness
+**Goal:** Under the brief's hard limits (never merge, release, tag or force-push; never publish except `--dry-run`; never touch npm accounts or tokens; never post anything):
+- update the machine's global pnpm;
+- review core, mcp and tasks-bullmq adversarially and fix every BLOCKING finding test-first;
+- check demand and competitors, and confirm the npm names are free;
+- replace PR #2's description;
+- rehearse the release (a to g) and write a runbook with a post-token prompt;
+- report on `overnight/run-5-reports`.
+
+Branch `overnight/release-prep` from e96a2b6. Report: `reports/run-5/OVERNIGHT.md`.
+**Context read:** AGENTS.md, PHASES.md, `reports/README.md`, `reports/run-4/OVERNIGHT.md`, LOGS.md (Sessions 17 to 20), `reports/run-2/SECURITY_REVIEW.md`.
+- Every source file of the three packages:
+  - `packages/core/src`: annotations, call-tool, errors, glob, index, introspect, naming, registry, types, typing, zod-adapter, and `tasks/` (memory-executor, memory-store, principal, quota, runner, types);
+  - `packages/mcp/src`: http, index, server, stdio, tasks, types, and the fixtures;
+  - `packages/tasks-bullmq/src`: bullmq-executor, index, redis-store;
+  - and their security tests.
+- Also `.github/workflows/release.yml`, `docker-compose.yml`, `scripts/ci-linux.mjs`, API.md, README.md, and `docs/ANNOUNCE.md`.
+**Work done:**
+- **Task 1** (machine only):
+  - `npm install -g pnpm@12.31.0` (Node 24.2.0's global folder, first on `PATH`);
+  - `PNPM_HOME\bin\pnpm.cmd self-update 12.31.0 --yes`;
+  - both were 12.8.1, and `pnpm --version` now prints 12.31.0 outside and inside the repo.
+- **235f579** (B1): `toCallToolResult` in `packages/mcp/src/server.ts` serializes inside a `try`. A result with no JSON text (it throws, or yields `undefined`) answers the tool error `INTERNAL` "The tool result could not be serialized."; before, the SDK sent the serializer's message and the error's `data`. Three tests in `packages/mcp/src/security.test.ts`, and the API.md `tools/call` row.
+- **81a92ec** (B2): `RedisTaskStore` rounds `retentionMs` down and throws `RangeError` unless it is finite and from 0 to `Number.MAX_SAFE_INTEGER`; `create` throws `RangeError` for `ttlMs` above `Number.MAX_SAFE_INTEGER` before writing. TSDoc, API.md, and three tests in `packages/tasks-bullmq/test/security.test.ts`.
+- **PR #2 description:** replaced twice through `PATCH /pulls/2`, at 11:51:31 and 12:36:11 UTC, both HTTP 200, still a draft.
+- **This commit:** on the new branch `overnight/run-5-reports`:
+  - `reports/run-5/` (OVERNIGHT.md, CODE_REVIEW.md, DEMAND_CHECK.md, RELEASE_RUNBOOK.md);
+  - `reports/README.md`;
+  - PHASES.md (a run-5 section and notes on D7 and on publishing);
+  - SECURITY_REVIEW.md ("Update after run 5");
+  - this entry.
+**Dependencies added/removed:** none in the repository. On the machine, the global pnpm 12.8.1 became 12.31.0, for GHSA-jg5c-8mvg-5wph (critical), as the brief asked.
+**Library and service APIs verified:**
+- **@modelcontextprotocol/server 2.6.0:**
+  - `dist/src-Bhyim4Xz.mjs`, `_onrequest` around line 6821: a thrown handler error is answered with `error.message` and `error.data`. `_onerror` only calls a user-set `onerror`.
+  - `dist/ext/tasks/index.mjs`: `TasksExtension.create` returns `{ resultType: "task", ...task }` and calls the principal hook for `tasks/get`, `update` and `cancel`.
+  - `dist/index.mjs`, around line 1148: `createMcpHandler` is validation-free by its TSDoc; `hostHeaderValidationResponse`, `originValidationResponse` and `localhostAllowedOrigins` are exported; POSTs need `Content-Type: application/json` (415 otherwise).
+  - `index.d.mts`: the transport options `allowedHosts`, `allowedOrigins` and `enableDnsRebindingProtection` are deprecated.
+- **bullmq 6.5.4:**
+  - `QueueBase.emit` (`queue-base.js:76-88`) catches the throw of an unlistened `error` event;
+  - `includes/handleDuplicatedJob.lua` makes `add` a no-op for an existing job key;
+  - `job.js:909`: "Custom Id cannot be integers".
+- **Redis 8.10.2, probed:**
+  - `tonumber` gives `nan` for "NaN", `inf` for "Infinity" and `1e+300` for "1e300";
+  - `PEXPIREAT` with a fractional time fails with "ERR value is not an integer or out of range", and earlier writes in the script stay.
+- **Node 24.2.0:** a 2^31 ms timer fired after 3 ms (TimeoutOverflowWarning); a `NaN` interval ticked about every 15 ms on Windows.
+- **@changesets/cli 3.0.3:**
+  - `dist/getPublishPlan.mjs` (the pnpm branch) runs `pnpm publish --json --access <access> --tag <tag> --no-git-checks` in the package directory, with a tarball argument only with `--from-pack-dir`, and checks the registry first with `pnpm info`;
+  - `dist/publish-plan.mjs` only reads.
+- **GitHub REST, from the docs:** `PATCH /repos/{owner}/{repo}/pulls/{n}` (`body`); `PUT .../pulls/{n}/merge` (`merge_method`, `sha`; 409 when the head moved); `GET .../actions/secrets` (names only); `GET .../actions/jobs/{id}/logs` (302 to a signed URL). The GitHub CLI manual: `gh pr ready`, and `gh pr merge --merge --match-head-commit`.
+- **npm docs:**
+  - [about-access-tokens](https://docs.npmjs.com/about-access-tokens): only granular tokens exist; organization access does not grant publishing; "publish and stage" versus "stage only"; Bypass 2FA;
+  - [trusted-publishers](https://docs.npmjs.com/trusted-publishers): per package; `npm publish` must be allowed explicitly for configurations made after 2026-09-03; a first publish within 2 days; automatic provenance;
+  - [unpublish](https://docs.npmjs.com/policies/unpublish): 72 hours, and a version can never be reused;
+  - the GitHub changelog of 2026-12-14: direct publishing with bypass-2FA tokens ends on 2027-02-28.
+- **npm CLI:** `npm view <pkg> dist.attestations` shows `provenance.predicateType` (checked on `trpc-to-mcp@2.1.0`).
+**Verification:**
+- **Task 2, failing tests first:**
+  - B1's three tests failed before the fix: `-32603` "Do not know how to serialize a BigInt", and "Task store unavailable." for the task. A probe also captured a throwing `toJSON`'s connection string and `data` in the response;
+  - B2's three tests failed against the stashed, unfixed store: `ReplyError` "value is not an integer or out of range", `ttlMs` "3.9600170000000005e+6", and "expected function to throw";
+  - all six passed after the fixes;
+  - then turbo `typecheck`, `lint` and `test`: 51 tasks, 313 tests, 0 skipped; `prettier --check .` clean.
+- **Task 5, on 81a92ec:**
+  - uncached `turbo run <task> --force --continue`: typecheck 21/21, lint 16/16 with prettier clean, test 19/19 (313 passed, 0 skipped), build 8/8, check:publish 13/13 (publint and attw clean for all five);
+  - `smoke:tarballs` 14/14;
+  - `ci:linux`: node 22.24.0, 24.24.0 and 26.15.1 with pnpm 12.31.0, all six steps pass, 313 tests and 0 skipped on each, 566 s;
+  - `docker compose up --build -d` (243 s), then Playwright 6/6 (1.4 min), with the 5 sessions on `172.26.0.1`; `docker compose down`;
+  - CI push run 52515989604 and pull-request run 52516001973: success, 12 jobs; the job logs show 313 tests per Checks job and 298 per zod 3 job, with pnpm 12.31.0;
+  - gitleaks 8.30.1: all 10 refs with `-m` (85 commits with content), and a copy of the 298-file working tree: no leaks;
+  - npm: five E404;
+  - repository: 0 secrets, 0 variables, 0 environments; `main` unprotected, no rulesets;
+  - `release.yml`: the credentials step run in node:24 with four input sets; actionlint 1.7.12 clean;
+  - the five dry-run publishes: exit 0.
+- **Before this commit:** gitleaks over the working tree with the reports (302 files): no leaks; no GitHub or npm token shapes in the reports or in this entry.
+**Unattended decisions:**
+- **pnpm:** both global installs were updated, not just the one first on `PATH`, because both were 12.8.1. The old 12.8.1 folder under `PNPM_HOME` was left in place, because it is outside the repo and nothing points to it.
+- **What counts as BLOCKING:** a security hole, data corruption or a crash, reachable with type-valid values a reasonable integrator might pass. On that basis:
+  - B1 is BLOCKING (it leaks error text and `data`);
+  - B2 is BLOCKING (it corrupts the quota index and leaks an input without TTL; `HOUR * 1.1` is a plausible value);
+  - N1 is non-blocking: a lost task in a narrow failure window, not corruption. It is listed first for the human;
+  - option values that are nonsense, such as `NaN` or negative leases, are non-blocking;
+  - only the BLOCKING findings were fixed, so N1 to N16 are for the human.
+- **B1's message:** it says the result could not be serialized and nothing about the data. A function result, which serializes to `undefined`, gets the same answer, because it is the same expression and the same failure.
+- **B2 in the Redis store only:** the memory store does not corrupt (N6). `NaN`, negative and over-range retentions are refused rather than rounded, so a mistake fails at startup.
+- **No changesets** for the two fixes, as in Session 19: a changeset would bump the first release past 0.1.0.
+- **GitHub access:**
+  - Other repositories were read without a token, because the brief limits the credential to this repository.
+  - For this repository, a temp helper script read the token with `git credential fill` into process memory. It refuses any write except `PATCH /pulls/2`.
+  - Job logs were fetched through the 302 redirect without the token.
+  - No portable `gh` was downloaded.
+- **PR #2 was PATCHed twice:** once in task 4, and again after task 5 so its checks table is current. The old text remains in GitHub's edit history.
+- **Pushing early:** the fixes were pushed before `ci:linux` and the E2E run, so GitHub CI ran in parallel.
+- **A clean tree for the checks:** the report drafts were moved out of the tree during `ci:linux`, the compose build and the gitleaks scans, so those runs tested exactly 81a92ec.
+- **The dry-run publish** used an empty `NPM_CONFIG_USERCONFIG`, so no npm credential on this machine could be read, and no token. `changeset publish` itself was never run.
+- **`release.yml`'s skip path** was tested by running its own step script in a container with a dummy token string, rather than with `act` (not installed, and not part of the brief).
+- **The runbook prompt** forbids publishing even with `--dry-run`, re-running or cancelling workflows, and merging with squash, rebase or `--admin`. It merges only with `--match-head-commit`, after ten gate checks.
+- **The reports** live on `overnight/run-5-reports` only, as the brief says. Merging the reports into the release branch is left to the human (runbook step 4), so the PR head stays at the commit CI verified.
+- **Docker:** dangling images from the rebuild were not pruned, because pruning could touch other projects' images.
+**Problems / blockers:** none blocked. Small slips, each fixed at once:
+- PowerShell 5.1 mangled embedded quotes twice (a `psql` query, and a `bash -c` script), so script files were used;
+- my summary line in the dry-run script failed, so the dry runs were repeated with the exit codes printed;
+- `Select-Object -First 1` cut off a helper before it wrote its output file.
+
+Not covered: GitHub Discussions in full (sign-in only), Discord, Reddit and X.
+**Status:** completed.
+- `overnight/release-prep` pushed (`e96a2b6..81a92ec`); `overnight/run-5-reports` pushed with this report.
+- PR #2 is still a draft and not merged; `main` is untouched at 217dca8.
+- Nothing was published, tagged or released.
+- The local test containers and the compose stack are stopped (volumes kept); no background processes are left.
+
