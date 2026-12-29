@@ -26,6 +26,7 @@ import { auth } from "./auth.js";
 import { selectChatModel } from "./chat-provider.js";
 import { contextFromHeaders, taskPrincipal, type AppContext } from "./context.js";
 import { pool } from "./db/client.js";
+import { env } from "./env.js";
 import { redis, registry, taskExecutor, taskStore } from "./infra.js";
 import { appRouter, type AppRouter } from "./router.js";
 import {
@@ -131,6 +132,11 @@ export function createApp(events: AppEvents): Express {
       "Demo organization tools. Authenticate with Authorization: Bearer <session token>.",
     // createContext authenticates the bearer token / cookie via Better Auth.
     auth: "custom",
+    // DNS-rebinding protection. The playground's rewrites send the backend's own
+    // name as Host: "backend" in docker compose, "localhost" in development.
+    allowedHosts: ["localhost", "127.0.0.1", "[::1]", "backend"],
+    // Browsers may call /mcp from loopback pages and from the playground's origin.
+    allowedOrigins: ["localhost", "127.0.0.1", "[::1]", new URL(env.publicUrl).hostname],
     createContext: async (info) =>
       info.transport === "http"
         ? contextFromHeaders(info.request.headers)

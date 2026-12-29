@@ -104,6 +104,8 @@ const handler = createHttpHandler({
 // Works with Hono, Next.js Route Handlers, Express (via adapter), Bun, Deno...
 ```
 
+By default the handler only answers requests whose `Host` header names a loopback host (`localhost`, `127.0.0.1` or `[::1]`), and whose `Origin`, when a browser sends one, does too. Anything else gets HTTP 403. This is the MCP spec's defence against DNS rebinding, where a web page reaches a server on your machine through a domain that resolves to it. When you deploy, list the names clients use: `allowedHosts: ["mcp.example.com"]`, plus `allowedOrigins: ["app.example.com"]` for web pages that call the endpoint from a browser. A list replaces the loopback default. `"any"` turns a check off, for example behind a proxy that already checks `Host`.
+
 ### Vercel AI SDK
 
 ```bash

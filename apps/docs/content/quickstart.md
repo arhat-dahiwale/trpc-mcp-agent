@@ -67,4 +67,6 @@ const handler = createHttpHandler({
 // (req: Request) => Promise<Response>: Hono, Next.js route handlers, Bun, Deno, Workers, Express via an adapter.
 ```
 
+By default the handler only answers requests whose `Host` header names `localhost`, `127.0.0.1` or `[::1]`, and whose `Origin`, when a browser sends one, does too. Anything else gets HTTP 403: that is the MCP spec's defence against DNS rebinding. When you deploy, list your names with `allowedHosts` and `allowedOrigins` (see [Recipes](/recipes)).
+
 Next: [Concepts](/concepts), [Durable tasks](/durable-tasks).

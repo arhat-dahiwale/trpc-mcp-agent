@@ -19,6 +19,23 @@ const handler = createHttpHandler({
 
 Full example: `examples/backend/src/context.ts`.
 
+## Deploy over HTTP: allowed hosts and origins
+
+`createHttpHandler` answers HTTP 403 unless the `Host` header names an allowed host and the `Origin` header, when present, names an allowed one. Both lists default to `["localhost", "127.0.0.1", "[::1]"]`. Without the check, a web page could reach a server on your machine through DNS rebinding: its domain resolves to 127.0.0.1, so the browser sends that domain as `Host` and `Origin`. The MCP spec requires servers to validate `Origin` and to answer an invalid one with 403.
+
+```ts
+const handler = createHttpHandler({
+  router, name: "app", version: "1.0.0", auth: "custom", createContext,
+  allowedHosts: ["mcp.example.com"],   // the names clients connect to; replaces the loopback default
+  allowedOrigins: ["app.example.com"], // web pages that call the endpoint from a browser
+});
+```
+
+- Entries are hostnames without scheme or port, with IPv6 in brackets (`"[::1]"`). Matching ignores case and port. An entry such as `"https://x"`, `"x:443"` or `"*.x"` could never match, so it throws when the handler is created.
+- MCP clients that are not browsers send no `Origin` and pass that check.
+- `"any"` turns a check off. Use it when a proxy or platform in front of the handler only routes your own names, for example `allowedHosts: "any"` on a host that rejects unknown domains.
+- Behind a proxy that rewrites `Host` (Next.js rewrites do), list the name the proxy sends: the demo backend lists `"backend"`, its docker compose service name.
+
 ## Show tools by role
 
 ```ts

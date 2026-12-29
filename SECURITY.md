@@ -41,6 +41,7 @@ Durable tasks (`meta.mcp.task`, the task stores and executors in core, and all o
 - Tools run through `createCaller`, so tRPC middleware is the authorization layer. The registry's `policy` only hides tools; hidden and unknown tools get the same `NOT_FOUND`.
 - Errors that reach a client carry a mapped code and a safe message, never stacks, causes or context.
 - `createHttpHandler` authenticates nothing itself: your `createContext` does (`auth: "custom"`), or you declare an open endpoint (`auth: "none"`).
+- `createHttpHandler` refuses, with HTTP 403, requests whose `Host` or `Origin` names a host outside `allowedHosts` or `allowedOrigins` (loopback by default), against DNS rebinding.
 - Durable tasks belong to the principal that created them; anyone else gets the same answer as for an unknown or expired task. Principals are plain JSON without credentials.
 
 Known open findings are summarized under "Known limitations" in the [README](./README.md#known-limitations); the full review, with severities and mitigations, is [reports/run-2/SECURITY_REVIEW.md](./reports/run-2/SECURITY_REVIEW.md).

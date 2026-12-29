@@ -150,6 +150,9 @@ type HttpAuthMode = "custom" | "none";
 
 type HttpHandlerOptions<TRouter, Ctx> = McpServerOptions<TRouter, Ctx> & {
   auth: HttpAuthMode; // required; missing or unknown value -> TypeError at creation
+  // DNS-rebinding protection (since run 6). Hostnames without scheme or port, IPv6 in brackets.
+  allowedHosts?: readonly string[] | "any";   // default ["localhost", "127.0.0.1", "[::1]"]
+  allowedOrigins?: readonly string[] | "any"; // default ["localhost", "127.0.0.1", "[::1]"]
 };
 
 interface TrpcMcpServer<TRouter, Ctx> {
@@ -180,6 +183,12 @@ interface TrpcMcpServer<TRouter, Ctx> {
 **HTTP handler notes**
 - Context is built per request from `TransportInfo.http.request` (headers, cookies, bearer token).
 - Works with Express (via adapter), Hono, Next.js Route Handlers, and any fetch-style runtime.
+- **Host and Origin (DNS rebinding, since run 6).** Before anything else runs, including the 405 for `GET`, the handler answers HTTP **403** with `{"jsonrpc":"2.0","error":{"code":-32000,"message":"Forbidden: the Host header is not in allowedHosts."},"id":null}` when the `Host` header names a host outside `allowedHosts`, and with "Forbidden: the Origin header is not in allowedOrigins." when an `Origin` header is present and names a host outside `allowedOrigins`. The messages are fixed and never echo the refused value. The MCP spec (2026-07-28, Streamable HTTP, "Security & Endpoint") requires servers to validate `Origin` against DNS rebinding and to answer a present, invalid `Origin` with 403.
+  - Both lists default to loopback, `["localhost", "127.0.0.1", "[::1]"]`, the same names as the SDK's `localhostAllowedHostnames()`. **A deployment on any other name must list it**, for example `allowedHosts: ["mcp.example.com"]`. A list replaces the default. `"any"` turns a check off, for example behind a proxy or platform that already routes only your own names.
+  - Entries are hostnames without scheme, port or path (IPv6 in brackets), compared case-insensitively and port-agnostically; `allowedOrigins` also takes `"<scheme>://*"` for a non-web scheme (`"moz-extension://*"`). An entry that could never match (`"https://x"`, `"x:443"`, `"*.x"`, `"::1"`) throws a `TypeError` when the handler is created.
+  - A request without `Origin` passes the Origin check: MCP clients that are not browsers do not send one. A request without a `Host` header (a `Request` built in-process, as in tests) is not Host-checked; browsers always send `Host`.
+  - Parsing uses the SDK's `validateHostHeader` and `validateOriginHeader` (`@modelcontextprotocol/server` 2.6.0), so a `null` or unparsable `Origin` is refused, as there. The response body is this package's own, so it carries no request value.
+  - Why both: a page on an attacker's domain that resolves to 127.0.0.1 sends that domain as `Host` and as `Origin`. Cross-site requests from other pages were already refused, because the SDK requires `Content-Type: application/json` (415 otherwise) and the handler never answers a CORS preflight.
 
 ---
 

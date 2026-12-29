@@ -68,6 +68,7 @@ Note: the `mcp` fragment is injected on every call (progress is a no-op sink whe
 - **Error sanitization:** only a mapped code and a safe message leave the process. Stacks and context never do. This covers tool results and the protocol level: a throwing `createContext`, a failing task store and a refused task principal all answer with fixed messages (see reports/run-2/SECURITY_REVIEW.md).
 - **Tracing privacy:** inputs and outputs not recorded unless enabled.
 - **HTTP transport:** requires the user to supply authentication in `createContext`. `createHttpHandler` requires an explicit `auth: "custom" | "none"` and throws without it, so an open endpoint is a visible choice in code. The library does not inspect the factory or authenticate anything itself.
+- **DNS rebinding:** before anything else, `createHttpHandler` answers HTTP 403 when the `Host` header, or a browser's `Origin`, names a host outside `allowedHosts` or `allowedOrigins`. Both default to loopback, so a deployment on another name lists it (or passes `"any"`). This follows the MCP spec's Streamable HTTP security rules; the parsing is the SDK's `validateHostHeader` and `validateOriginHeader`.
 
 ## 5. Long-running tools
 
@@ -184,3 +185,4 @@ Express server
 | 8 | Serve both MCP protocol eras via the SDK's `createMcpHandler` / `serveStdio` (hard switch to `@modelcontextprotocol/server` 2.x) | 2026-07-28 is needed for the Tasks extension; nothing is published yet, so no 1.x compatibility is kept |
 | 9 | Durable tasks are experimental; the MCP SDK peer is `~2.6.0` | The SDK's Tasks extension is experimental and may change in a minor |
 | 10 | `createHttpHandler` requires `auth: "custom" \| "none"` | An open endpoint must be a visible decision, not the result of a guess about the context factory |
+| 11 | `createHttpHandler` checks `Host` and `Origin` against loopback by default (run 6) | The MCP spec requires `Origin` validation against DNS rebinding; failing closed with a clear 403 is safer than a check that users must remember to add |
