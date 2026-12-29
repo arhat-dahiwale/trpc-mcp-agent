@@ -64,7 +64,9 @@ interface RegistryOptions<TRouter, Ctx> {
 - Unknown tool and denied tool return the identical `NOT_FOUND` result (`"Tool not found."`).
 - `ToolCallResult` is discriminated on `ok`: `{ ok: true; data; durationMs }` or `{ ok: false; error: { code, message }; durationMs }`. The other branch's field is typed `never`, so narrow (`if (result.ok)`) before reading `data` or `error`.
 - `outputSchema` is included when the procedure defines `.output(...)`.
-- Name collisions, invalid names, and unconvertible schemas throw `ToolRegistryError` at creation time.
+- Name collisions, invalid names, and unconvertible schemas throw `ToolRegistryError` at creation time. So do (since run 6) a `meta.mcp.task` other than `"optional"` or `"required"`, and a `meta.mcp.timeoutMs` outside 1 to 2147483647 ms (2^31 - 1, about 24.8 days): Node fires a timer it cannot honour after 1 ms, so such a value timed every call out at once.
+- `call` never throws (since run 6 this holds for a custom `errorFormatter` that throws, which falls back to `sanitizeError`, and for a context getter that throws when the context is spread into the caller, which becomes `INTERNAL`).
+- A call whose `signal` is already aborted when the procedure would start (for example while the context or policy was awaited) answers `CANCELLED` and never starts the procedure, with or without `awaitProcedure` (since run 6).
 
 ### `zodToJsonSchema(schema, options?)`
 Adapter handling Zod v3 and v4. Auto-detects the major (`_zod` marker for v4; v3 schemas are routed to the optional peer `zod-to-json-schema`). Options (`SchemaConversionOptions`): `{ zodMajor?: 3 | 4, io?: "input" | "output" }`. Both majors emit JSON Schema draft 2020-12.

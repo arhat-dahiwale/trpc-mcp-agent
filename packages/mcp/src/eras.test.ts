@@ -320,7 +320,14 @@ describe.each(ERAS)("stdio, $label client", ({ expectedEra, options }) => {
         const call = client
           .callTool({ name: "hang", arguments: {} }, { signal: controller.signal })
           .catch((error: unknown) => error);
-        await new Promise((r) => setTimeout(r, 300));
+        // Cancel once the procedure runs, as the HTTP test does: since run 6 a
+        // call cancelled before its procedure starts never starts it (N4), so
+        // a fixed delay would make this test depend on the machine's speed.
+        const started = await eventually(async () => {
+          const stats = await client.callTool({ name: "stats", arguments: {} });
+          return (JSON.parse(textOf(stats)) as { started: number }).started === 1;
+        }, 10_000);
+        expect(started).toBe(true);
         controller.abort();
         await call;
         const aborted = await eventually(async () => {

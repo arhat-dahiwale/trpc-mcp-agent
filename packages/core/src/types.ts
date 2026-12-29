@@ -30,7 +30,11 @@ export interface McpMeta {
     tags?: string[];
     /** MCP annotations (hints for clients, derived from procedure type by default). */
     annotations?: ToolAnnotations;
-    /** Hard timeout for calls to this tool, in milliseconds. */
+    /**
+     * Hard timeout for calls to this tool, in milliseconds: from 1 to
+     * 2147483647 (about 24.8 days). Other values throw a `ToolRegistryError`
+     * when the registry is created.
+     */
     timeoutMs?: number;
     /**
      * Durable task mode (MCP Tasks extension). `"optional"`: a client that

@@ -116,6 +116,35 @@ describe("cancellation", () => {
     expect(result.ok).toBe(false);
     expect(result.error?.code).toBe("CANCELLED");
   });
+
+  // Run 6 (reports/run-5/CODE_REVIEW.md N4): the call answered CANCELLED but
+  // still started the procedure, so a mutation that ignores the signal ran.
+  it("never starts the procedure when the signal is already aborted", async () => {
+    let runs = 0;
+    const router = t.router({
+      charge: t.procedure.meta({ mcp: { expose: true } }).mutation(() => {
+        runs += 1;
+        return { charged: true };
+      }),
+    });
+    const registry = createToolRegistry<typeof router, { mcp?: McpToolContext }>({
+      router,
+      createContext: () => ({}),
+    });
+    for (const awaitProcedure of [false, true]) {
+      const result = await registry.call(
+        "charge",
+        undefined,
+        {},
+        {
+          signal: AbortSignal.abort(),
+          awaitProcedure,
+        },
+      );
+      expect(result).toMatchObject({ ok: false, error: { code: "CANCELLED" } });
+    }
+    expect(runs).toBe(0);
+  });
 });
 
 describe("timeouts", () => {

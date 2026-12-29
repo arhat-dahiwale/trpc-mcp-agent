@@ -21,7 +21,7 @@ export interface McpMeta {
       idempotentHint?: boolean;
       openWorldHint?: boolean;
     };
-    timeoutMs?: number;
+    timeoutMs?: number;            // 1 to 2147483647 ms; anything else throws at registry creation
     task?: "optional" | "required"; // durable task mode (MCP Tasks extension); absent = off
   };
 }

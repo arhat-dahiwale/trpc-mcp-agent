@@ -14,6 +14,7 @@ import type {
   RegistryOptions,
   ToolCallResult,
   ToolDefinition,
+  ToolErrorCode,
   ToolInfo,
 } from "./types.js";
 
@@ -99,6 +100,11 @@ export function createToolRegistry<TRouter extends AnyRouter, Ctx>(
         `Invalid meta.mcp.task for "${path}": expected "optional" or "required".`,
       );
     }
+    if (mcpMeta.timeoutMs !== undefined && !isTimerDelay(mcpMeta.timeoutMs)) {
+      throw new ToolRegistryError(
+        `Invalid meta.mcp.timeoutMs for "${path}": expected milliseconds from 1 to ${MAX_TIMER_DELAY_MS} (about 24.8 days).`,
+      );
+    }
     const type = proc.type as ProcedureType;
     const annotations = deriveAnnotations(type, mcpMeta.annotations);
 
@@ -152,6 +158,15 @@ export function createToolRegistry<TRouter extends AnyRouter, Ctx>(
   const entries = new Map(entryList.map((e) => [e.def.name, e]));
 
   const errorFormatter = options.errorFormatter ?? ((err: unknown) => sanitizeError(err));
+  // `call` never throws, so a custom formatter that throws falls back to the default.
+  const formatError = (err: unknown): { code: ToolErrorCode; message: string } => {
+    try {
+      const { code, message } = errorFormatter(err);
+      return { code, message };
+    } catch {
+      return sanitizeError(err);
+    }
+  };
 
   const policy = options.policy;
 
@@ -255,12 +270,12 @@ export function createToolRegistry<TRouter extends AnyRouter, Ctx>(
         signal: controller.signal,
       };
 
-      const caller = createCallerForRouter(options.router, {
-        ...(ctx as object),
-        mcp: mcpCtx,
-      });
-
       try {
+        // Inside the try: spreading the context runs its getters, which may throw.
+        const caller = createCallerForRouter(options.router, {
+          ...(ctx as object),
+          mcp: mcpCtx,
+        });
         const result = await invokeProcedure(
           caller,
           entry.def.path,
@@ -276,7 +291,7 @@ export function createToolRegistry<TRouter extends AnyRouter, Ctx>(
           durationMs: Date.now() - startedAt,
         };
       } catch (err) {
-        const { code, message } = errorFormatter(err);
+        const { code, message } = formatError(err);
         return {
           ok: false,
           error: { code, message },
@@ -293,6 +308,13 @@ export function createToolRegistry<TRouter extends AnyRouter, Ctx>(
 // ---------------------------------------------------------------------------
 // Internals
 // ---------------------------------------------------------------------------
+
+/** The longest delay timers honour; Node turns a longer, NaN or non-positive one into 1 ms. */
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
+
+function isTimerDelay(ms: unknown): boolean {
+  return typeof ms === "number" && ms >= 1 && ms <= MAX_TIMER_DELAY_MS;
+}
 
 function toInfo(def: ToolDefinition): ToolInfo {
   return { name: def.name, path: def.path, type: def.type, tags: def.tags };
@@ -384,6 +406,10 @@ async function invokeProcedure(
           `Tool call timed out${timeoutMs !== undefined ? ` after ${timeoutMs} ms` : ""}.`,
         )
       : new ToolAbort("CANCELLED", "Tool call was cancelled.");
+
+  // A call cancelled before it started (while the context or policy was
+  // awaited) must not start a mutation that ignores the signal.
+  if (signal.aborted) throw abortError();
 
   const invocation = Promise.resolve(
     input === undefined ? procedureFn.call(caller) : procedureFn.call(caller, input),
