@@ -34,7 +34,7 @@ const handler = createHttpHandler({
 - Entries are hostnames without scheme or port, with IPv6 in brackets (`"[::1]"`). Matching ignores case and port. An entry such as `"https://x"`, `"x:443"` or `"*.x"` could never match, so it throws when the handler is created.
 - MCP clients that are not browsers send no `Origin` and pass that check.
 - `"any"` turns a check off. Use it when a proxy or platform in front of the handler only routes your own names, for example `allowedHosts: "any"` on a host that rejects unknown domains.
-- Behind a proxy that rewrites `Host` (Next.js rewrites do), list the name the proxy sends: the demo backend lists `"backend"`, its docker compose service name.
+- Behind a proxy that rewrites `Host` (Next.js rewrites to another host do), list the name the proxy sends: the demo backend lists `"backend"`, its docker compose service name. The Host check then sees the proxy's name rather than the browser's, so the `Origin` check is what refuses a rebinding page there; keep `allowedOrigins` narrow, or check `Host` at the proxy.
 
 ## Show tools by role
 
