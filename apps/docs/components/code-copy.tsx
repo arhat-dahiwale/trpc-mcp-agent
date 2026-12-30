@@ -1,20 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-/** Copy with the async Clipboard API; false when it is missing or refused. */
-export async function copyText(
-  text: string,
-  clipboard: Pick<Clipboard, "writeText"> | undefined = globalThis.navigator?.clipboard,
-): Promise<boolean> {
-  if (clipboard === undefined) return false;
-  try {
-    await clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
+import { copyText } from "../lib/clipboard";
 
 /**
  * One click handler for every code block's copy button. The buttons are

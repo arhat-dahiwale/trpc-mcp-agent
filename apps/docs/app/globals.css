@@ -6,10 +6,10 @@
   color-scheme: light;
 }
 
+/* Headings carry their own scroll-margin-top (below the sticky header), so no scroll-padding here:
+   both would add up and leave a jumped-to heading below the outline's read line. */
 html {
   scroll-behavior: smooth;
-  /* Anchored headings land below the sticky header. */
-  scroll-padding-top: 5.5rem;
 }
 
 body {
@@ -69,6 +69,12 @@ body {
     line-height: 1.75;
     color: color-mix(in srgb, var(--color-ink) 86%, transparent);
     overflow-wrap: break-word;
+  }
+  /* Code reads as typed: "===" stays three characters, not a ligature. */
+  .doc code,
+  .doc pre,
+  .doc-title code {
+    font-variant-ligatures: none;
   }
   .doc > :first-child {
     margin-top: 0;

@@ -84,7 +84,7 @@ export default async function DocPage({ params }: Props) {
           </div>
         </aside>
 
-        <main id="main" className="min-w-0 py-8 sm:py-10 lg:py-12">
+        <main id="main" className="min-w-0 scroll-mt-16 py-8 sm:py-10 lg:py-12">
           <div className="mx-auto max-w-3xl">
             <p className="font-mono text-xs font-medium uppercase tracking-[0.16em] text-brand-deep">
               {page.group}
@@ -112,7 +112,7 @@ export default async function DocPage({ params }: Props) {
                     <li key={item.id} className={item.depth === 3 ? "pl-4" : ""}>
                       <a
                         href={`#${item.id}`}
-                        className="block py-1 text-ink/75 underline-offset-2 hover:text-brand-deep hover:underline"
+                        className="block py-1 text-ink/75 underline-offset-2 wrap-anywhere hover:text-brand-deep hover:underline"
                       >
                         {item.text}
                       </a>

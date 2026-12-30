@@ -3,8 +3,12 @@
 import { useEffect, useState } from "react";
 import type { TocItem } from "../lib/markdown";
 
-/** Heading tops above this line (px from the viewport top) count as read: below the sticky header. */
-const READ_LINE = 112;
+/**
+ * Heading tops above this line (px from the viewport top) count as read. A
+ * heading reached through a link stops at its scroll-margin-top (5.5rem, 88px,
+ * in app/globals.css), so the line sits a little lower.
+ */
+const READ_LINE = 120;
 
 /**
  * "On this page": the h2 and h3 headings, with the section being read
@@ -57,7 +61,7 @@ export function Toc({ items }: { items: TocItem[] }) {
               <a
                 href={`#${item.id}`}
                 aria-current={current ? "true" : undefined}
-                className={`-ml-px block border-l-2 py-1 leading-snug transition-colors ${
+                className={`-ml-px block border-l-2 py-1 leading-snug wrap-anywhere transition-colors ${
                   item.depth === 3 ? "pl-6" : "pl-3"
                 } ${
                   current
