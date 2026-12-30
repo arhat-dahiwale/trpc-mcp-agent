@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { CopyButton } from "./copy-button";
 
 type Lang = "ts" | "bash";
 
@@ -38,12 +39,15 @@ function tokenizeTs(code: string): Token[] {
 function BashCode({ code }: { code: string }) {
   return (
     <>
+      {/* Commands wrap with a hanging indent instead of scrolling; the copy button keeps the original. */}
       {code.split("\n").map((line, i) => (
-        <span key={i} className="block">
+        <span key={i} className="block whitespace-pre-wrap break-words pl-[2ch] -indent-[2ch]">
           {/^(?:pnpm|npx)\b/.test(line) ? (
             <>
-              <span className="tok-prompt">$ </span>
-              {line}
+              <span className="tok-prompt" aria-hidden="true">
+                ${" "}
+              </span>
+              <span className="text-cream/90">{line}</span>
             </>
           ) : (
             <span className="tok-plain">{line}</span>
@@ -67,32 +71,37 @@ function TsCode({ code }: { code: string }) {
   );
 }
 
-export function CodeBlock({ code, lang, label }: { code: string; lang: Lang; label: string }) {
-  const [copied, setCopied] = useState(false);
+export function CodeBlock({
+  code,
+  lang,
+  label,
+  step,
+  fill = false,
+}: {
+  code: string;
+  lang: Lang;
+  /** File or command name, also what the copy button announces. */
+  label: string;
+  step?: string;
+  /** Stretch to the parent's height (blocks side by side). */
+  fill?: boolean;
+}) {
   return (
-    <figure className="glass-dark flex min-w-0 flex-col rounded-2xl">
+    <figure
+      className={`glass-dark flex min-w-0 flex-col overflow-hidden rounded-2xl ${fill ? "h-full" : ""}`}
+    >
       <figcaption className="flex items-center justify-between gap-4 border-b border-cream/10 px-5 py-3">
-        <span className="font-mono text-xs uppercase tracking-[0.16em] text-brand-bright">
-          {label}
+        <span className="flex min-w-0 items-center gap-3 font-mono text-xs">
+          {step ? (
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand text-[11px] font-semibold text-cream">
+              {step}
+            </span>
+          ) : null}
+          <span className="truncate uppercase tracking-[0.16em] text-cream/75">{label}</span>
         </span>
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(code);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1600);
-            } catch {
-              // Clipboard unavailable — no-op.
-            }
-          }}
-          aria-label={`Copy ${label}`}
-          className="rounded-md border border-cream/20 px-3 py-1 font-mono text-xs text-cream/70 transition-colors hover:border-cream/50 hover:text-cream"
-        >
-          {copied ? "Copied" : "Copy"}
-        </button>
+        <CopyButton text={code} label={label} />
       </figcaption>
-      <pre className="overflow-x-auto px-5 py-4 font-mono text-[13px] leading-relaxed">
+      <pre className="flex-1 overflow-x-auto px-5 py-4 font-mono text-[13px] leading-relaxed">
         <code>{lang === "bash" ? <BashCode code={code} /> : <TsCode code={code} />}</code>
       </pre>
     </figure>

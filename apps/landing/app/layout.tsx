@@ -3,15 +3,16 @@ import localFont from "next/font/local";
 import { HERO_HEADLINE, HERO_TAGLINE } from "../content";
 import "./globals.css";
 
+// Shared with the docs site and the playground (apps/theme/fonts).
 const spaceGrotesk = localFont({
-  src: "../fonts/space-grotesk.woff2",
+  src: "../../theme/fonts/space-grotesk.woff2",
   variable: "--font-space-grotesk",
   weight: "300 700",
   display: "swap",
 });
 
 const jetbrainsMono = localFont({
-  src: "../fonts/jetbrains-mono.woff2",
+  src: "../../theme/fonts/jetbrains-mono.woff2",
   variable: "--font-jetbrains-mono",
   weight: "100 800",
   display: "swap",

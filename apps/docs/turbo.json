@@ -4,7 +4,26 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "out/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/theme/**",
+        "$TURBO_ROOT$/API.md",
+        "$TURBO_ROOT$/ARCHITECTURE.md"
+      ],
+      "outputs": [".next/**", "out/**"],
+      "env": ["NEXT_PUBLIC_SITE_URL"]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/API.md",
+        "$TURBO_ROOT$/ARCHITECTURE.md",
+        "$TURBO_ROOT$/README.md",
+        "$TURBO_ROOT$/.env.example"
+      ]
+    },
+    "dev": {
+      "env": ["NEXT_PUBLIC_SITE_URL"]
     }
   }
 }

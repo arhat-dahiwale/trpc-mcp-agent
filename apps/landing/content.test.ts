@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  ALTERNATIVES,
+  DIFFERS_IN_SHORT,
+  DIFFERS_INTRO,
+  DIFFERS_SOURCE,
   FEATURES,
   HERO_HEADLINE,
   HERO_TAGLINE,
@@ -79,6 +83,7 @@ describe("landing page structure", () => {
   const features = sourceOf("./components/features.tsx");
   const packagesTable = sourceOf("./components/packages-table.tsx");
   const pipeline = sourceOf("./components/pipeline.tsx");
+  const differs = sourceOf("./components/differs.tsx");
 
   it("mounts all key sections in order", () => {
     const order = [
@@ -86,6 +91,7 @@ describe("landing page structure", () => {
       ["<Features />", features],
       ["<Pipeline />", pipeline],
       ["<Quickstart />", quickstart],
+      ["<Differs />", differs],
       ["<PackagesTable />", packagesTable],
       ["<Footer />", footer],
     ] as const;
@@ -99,11 +105,36 @@ describe("landing page structure", () => {
   });
 
   it("anchors referenced by the nav exist as section ids", () => {
-    const ids = ["features", "how", "quickstart", "packages", "top"];
-    const all = [page, hero, features, pipeline, quickstart, packagesTable].join("\n");
-    for (const id of ids) {
+    const nav = sourceOf("./components/nav.tsx");
+    const all = [page, hero, features, pipeline, quickstart, differs, packagesTable].join("\n");
+    const linked = [...nav.matchAll(/href: "#([a-z-]+)"/g)].map((m) => m[1]);
+    expect(linked).toEqual(["features", "how", "quickstart", "differs", "packages"]);
+    for (const id of [...linked, "top"]) {
       expect(all).toContain(`id="${id}"`);
     }
+  });
+
+  it("how-this-differs cards are the README's own words", () => {
+    // README drift guard: the section is copied, never rewritten (inline-code ticks aside).
+    const plain = readme.replaceAll("`", "");
+    const section = plain.slice(
+      plain.indexOf("## How this differs"),
+      plain.indexOf("## Quickstart"),
+    );
+    expect(section).toContain(DIFFERS_INTRO);
+    expect(section).toContain(`${DIFFERS_SOURCE}:`);
+    expect(section).toContain(DIFFERS_IN_SHORT);
+    expect(ALTERNATIVES.map((a) => a.name)).toEqual([
+      "trpc-to-mcp",
+      "@upstash/mcp-toolkit",
+      "mcp-durable-tasks",
+    ]);
+    for (const alt of ALTERNATIVES) {
+      expect(section).toContain(`**[${alt.name}](${alt.url})** (${alt.version}) ${alt.does}`);
+      expect(section).toContain(alt.differs);
+    }
+    // Durable tasks are never presented as new here either.
+    expect(differs).not.toMatch(/\bnew\b/i);
   });
 
   it("hero renders the headline and both CTAs", () => {
@@ -116,6 +147,21 @@ describe("landing page structure", () => {
     expect(quickstart).toContain("ROUTER_SNIPPET");
     expect(quickstart).toContain("MCP_SERVER_SNIPPET");
     expect(quickstart).toContain("INSPECTOR_COMMAND");
+  });
+
+  it("the hero's 3D logo stays light and optional", () => {
+    const heroLogo = sourceOf("./components/hero-logo.tsx");
+    const logo3d = sourceOf("./components/logo-3d.tsx");
+    // three.js is a separate chunk, loaded only when the 3D logo is shown.
+    expect(heroLogo).toContain('dynamic(() => import("./logo-3d")');
+    expect(heroLogo).toContain("prefers-reduced-motion: reduce");
+    expect(heroLogo).toContain("prefersStaticMotion()");
+    expect(heroLogo).toContain("<LogoMark");
+    // Capped pixel ratio, and no drawing while off screen or in a hidden tab.
+    expect(logo3d).toContain("Math.min(window.devicePixelRatio || 1, 2)");
+    expect(logo3d).toContain("IntersectionObserver");
+    expect(logo3d).toContain("visibilitychange");
+    expect(logo3d).toContain("webglcontextlost");
   });
 
   it("no lorem ipsum anywhere", () => {

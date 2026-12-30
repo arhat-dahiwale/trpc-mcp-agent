@@ -10,6 +10,7 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev --filter=@trpc-mcp/examples-backend --filter=@trpc-mcp/playground",
+    "dev:site": "turbo run dev --filter=@trpc-mcp/landing --filter=@trpc-mcp/docs",
     "test:e2e": "turbo run test:e2e",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint && prettier --check .",

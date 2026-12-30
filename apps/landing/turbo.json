@@ -4,7 +4,21 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "out/**"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/theme/**"],
+      "outputs": [".next/**", "out/**"],
+      "env": ["NEXT_PUBLIC_DOCS_URL"]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/README.md",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/packages/core/package.json",
+        "$TURBO_ROOT$/apps/docs/lib/docs.ts"
+      ]
+    },
+    "dev": {
+      "env": ["NEXT_PUBLIC_DOCS_URL"]
     }
   }
 }

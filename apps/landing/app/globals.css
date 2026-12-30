@@ -1,29 +1,10 @@
 @import "tailwindcss";
-
-/*
- * Theme: cream + red + black only.
- * Every color here derives from #FFF8EE (cream), #C8102E (deep red)
- * and #0A0A0A (black). No other hues anywhere on the page.
- */
-@theme {
-  --color-cream: #fff8ee;
-  --color-cream-deep: #faf3e7;
-  --color-cream-dim: #f1e6d2;
-  --color-ink: #0a0a0a;
-  --color-ink-2: #17110d;
-  --color-ink-3: #2a1e1a;
-  --color-brand: #c8102e;
-  --color-brand-deep: #8e0b20;
-  --color-brand-bright: #e4314b;
-
-  --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", monospace;
-}
+/* The palette, fonts, focus rings and reduced-motion rules, shared with the docs and playground. */
+@import "../../theme/theme.css";
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 96px;
+  scroll-padding-top: 88px;
 }
 
 body {
@@ -34,45 +15,54 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-::selection {
-  background: color-mix(in srgb, var(--color-brand) 75%, transparent);
-  color: var(--color-cream);
-}
-
-/* Static fallback surfaces for the WebGL hero + 3D logo. */
+/* Static fallback surfaces for the WebGL hero and the 3D logo. */
 .shader-fallback {
   background:
     radial-gradient(
       120% 90% at 78% 12%,
-      rgba(200, 16, 46, 0.38) 0%,
-      rgba(142, 11, 32, 0.18) 42%,
-      rgba(10, 10, 10, 0) 72%
+      color-mix(in srgb, var(--color-brand) 38%, transparent) 0%,
+      color-mix(in srgb, var(--color-brand-deep) 18%, transparent) 42%,
+      transparent 72%
     ),
-    radial-gradient(100% 80% at 12% 88%, rgba(228, 49, 75, 0.22) 0%, rgba(10, 10, 10, 0) 60%),
-    linear-gradient(160deg, #1c070c 0%, #0a0a0a 55%, #12060a 100%);
+    radial-gradient(
+      100% 80% at 12% 88%,
+      color-mix(in srgb, var(--color-brand-bright) 22%, transparent) 0%,
+      transparent 60%
+    ),
+    linear-gradient(160deg, var(--color-ink-2) 0%, var(--color-ink) 55%, var(--color-ink-2) 100%);
 }
 
 .logo-fallback-glow {
-  filter: drop-shadow(0 0 42px rgba(200, 16, 46, 0.35));
+  filter: drop-shadow(0 0 42px color-mix(in srgb, var(--color-brand) 35%, transparent));
+}
+
+@keyframes logo-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
 }
 
 @layer components {
   /* Frosted panel on dark sections. */
   .glass-dark {
-    background: color-mix(in srgb, #0a0a0a 55%, transparent);
+    background: color-mix(in srgb, var(--color-ink) 55%, transparent);
     -webkit-backdrop-filter: blur(18px) saturate(140%);
     backdrop-filter: blur(18px) saturate(140%);
-    border: 1px solid color-mix(in srgb, #fff8ee 12%, transparent);
-    box-shadow: inset 0 1px 0 0 color-mix(in srgb, #fff8ee 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-cream) 12%, transparent);
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, var(--color-cream) 7%, transparent);
   }
 
   /* Frosted panel on cream sections. */
   .glass-light {
-    background: color-mix(in srgb, #fff8ee 62%, transparent);
+    background: color-mix(in srgb, var(--color-cream) 62%, transparent);
     -webkit-backdrop-filter: blur(16px);
     backdrop-filter: blur(16px);
-    border: 1px solid color-mix(in srgb, #0a0a0a 9%, transparent);
-    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.65);
+    border: 1px solid color-mix(in srgb, var(--color-ink) 9%, transparent);
+    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.65);
   }
 
   .chip {
@@ -85,15 +75,15 @@ body {
     font-size: 12px;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: color-mix(in srgb, #e4314b 85%, #fff8ee);
-    background: color-mix(in srgb, #c8102e 14%, transparent);
-    border: 1px solid color-mix(in srgb, #c8102e 38%, transparent);
+    color: color-mix(in srgb, var(--color-brand-bright) 85%, var(--color-cream));
+    background: color-mix(in srgb, var(--color-brand) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-brand) 38%, transparent);
   }
 
   .chip-on-light {
-    color: var(--color-brand);
-    background: color-mix(in srgb, #c8102e 8%, transparent);
-    border-color: color-mix(in srgb, #c8102e 30%, transparent);
+    color: var(--color-brand-deep);
+    background: color-mix(in srgb, var(--color-brand) 8%, transparent);
+    border-color: color-mix(in srgb, var(--color-brand) 30%, transparent);
   }
 
   .cta-primary {
@@ -106,8 +96,8 @@ body {
     font-size: 15px;
     color: var(--color-cream);
     background: var(--color-brand);
-    border: 1px solid color-mix(in srgb, #fff8ee 25%, transparent);
-    box-shadow: 0 8px 32px -8px color-mix(in srgb, #c8102e 65%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-cream) 25%, transparent);
+    box-shadow: 0 8px 32px -8px color-mix(in srgb, var(--color-brand) 65%, transparent);
     transition:
       transform 200ms ease,
       background-color 200ms ease,
@@ -116,7 +106,7 @@ body {
   .cta-primary:hover {
     background: var(--color-brand-deep);
     transform: translateY(-2px);
-    box-shadow: 0 14px 36px -8px color-mix(in srgb, #c8102e 75%, transparent);
+    box-shadow: 0 14px 36px -8px color-mix(in srgb, var(--color-brand) 75%, transparent);
   }
 
   .cta-ghost {
@@ -128,8 +118,8 @@ body {
     font-weight: 600;
     font-size: 15px;
     color: var(--color-cream);
-    background: color-mix(in srgb, #fff8ee 6%, transparent);
-    border: 1px solid color-mix(in srgb, #fff8ee 22%, transparent);
+    background: color-mix(in srgb, var(--color-cream) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-cream) 22%, transparent);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
     transition:
@@ -138,44 +128,42 @@ body {
       background-color 200ms ease;
   }
   .cta-ghost:hover {
-    border-color: color-mix(in srgb, #fff8ee 45%, transparent);
-    background: color-mix(in srgb, #fff8ee 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-cream) 45%, transparent);
+    background: color-mix(in srgb, var(--color-cream) 12%, transparent);
     transform: translateY(-2px);
+  }
+
+  /* Section heading block: eyebrow chip, title, lead. */
+  .section-title {
+    margin-top: 1.5rem;
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 4.2vw, 3rem);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
   }
 }
 
-/* Code token colors (cream/red family only). */
+/* Code token colours (cream and red only). */
 .tok-comment {
-  color: color-mix(in srgb, #fff8ee 40%, transparent);
+  color: color-mix(in srgb, var(--color-cream) 55%, transparent);
   font-style: italic;
 }
 .tok-string {
-  color: #fff8ee;
+  color: var(--color-cream);
 }
 .tok-keyword {
   color: var(--color-brand-bright);
 }
 .tok-api {
-  color: color-mix(in srgb, #fff8ee 92%, #e4314b);
+  color: color-mix(in srgb, var(--color-cream) 92%, var(--color-brand-bright));
   font-weight: 500;
 }
 .tok-plain {
-  color: color-mix(in srgb, #fff8ee 62%, transparent);
+  color: color-mix(in srgb, var(--color-cream) 72%, transparent);
 }
 .tok-prompt {
   color: var(--color-brand-bright);
   font-weight: 600;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+  user-select: none;
 }

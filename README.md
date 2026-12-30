@@ -242,7 +242,8 @@ Open findings from the [security review](./reports/run-2/SECURITY_REVIEW.md) (S-
 
 ```
 packages/   published libraries (core, mcp, ai-sdk, otel, tasks-bullmq) and test-utils
-apps/       landing page, playground (Next.js demo UI), docs site
+apps/       landing page, playground (Next.js demo UI), docs site, and theme/ (their shared
+            design tokens and fonts)
 examples/   runnable examples: quickstart, stdio-demo, http-hono, http-express,
             http-next, bullmq-jobs, backend (Express + Drizzle + Better Auth demo)
 ```
@@ -256,12 +257,22 @@ pnpm build        # tsup for all packages
 pnpm check:publish # publint + attw
 pnpm changeset    # record a release note
 pnpm dev          # demo backend + playground (needs Postgres and Redis, see examples/backend)
+pnpm dev:site     # landing page on http://localhost:3000 + docs site on http://localhost:3002
 pnpm test:e2e     # Playwright against a running demo stack
 pnpm ci:linux     # typecheck, lint, test, build, check:publish in node:22, node:24 and node:26 containers (Docker)
 pnpm smoke:tarballs # pack the 5 packages, install them in a clean temp project, run this README (needs Redis)
 ```
 
 Requirements: Node 22 or later (CI tests 22, 24 and 26; vitest 5 needs 22.12 or later), pnpm 12 (see `packageManager`), Docker (only for the Redis and Postgres tests and `pnpm ci:linux`). Redis and Postgres tests read `REDIS_URL` and `DATABASE_URL` (defaults `redis://127.0.0.1:6399` and the demo Postgres on port 5439) and are reported as skipped when the service is unreachable.
+
+The landing page (`apps/landing`) and the docs site (`apps/docs`) link to each other through two build-time variables:
+
+| Variable | Read by | Development default | Production build without it |
+|---|---|---|---|
+| `NEXT_PUBLIC_DOCS_URL` | landing page: every docs link | `http://localhost:3002` | the Markdown on GitHub |
+| `NEXT_PUBLIC_SITE_URL` | docs site: the header link back to the landing page | `http://localhost:3000` | the GitHub repository |
+
+Next.js inlines them when it builds, so set them before `pnpm build` (for example `NEXT_PUBLIC_DOCS_URL=https://docs.example.com`) to link two hosted sites. `pnpm dev:site` and the playground's `pnpm dev` both use port 3000, so run one at a time.
 
 ## Docs
 
