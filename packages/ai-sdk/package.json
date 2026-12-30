@@ -68,9 +68,9 @@
   },
   "devDependencies": {
     "@trpc-mcp/test-utils": "workspace:*",
-    "@trpc/server": "11.23.0",
+    "@trpc/server": "11.37.2",
     "@types/node": "24.10.1",
-    "ai": "7.0.161",
+    "ai": "7.1.21",
     "tsup": "9.0.0",
     "typescript": "5.9.3",
     "vitest": "5.1.0",

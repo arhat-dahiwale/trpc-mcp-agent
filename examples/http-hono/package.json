@@ -13,14 +13,14 @@
   "dependencies": {
     "@trpc-mcp/core": "workspace:*",
     "@trpc-mcp/mcp": "workspace:*",
-    "@trpc/server": "11.23.0",
-    "hono": "^4.13.28",
+    "@trpc/server": "11.37.2",
+    "hono": "^5.0.6",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "~2.6.0",
     "@types/node": "24.10.1",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "5.9.3",
     "vitest": "5.1.0"
   }
