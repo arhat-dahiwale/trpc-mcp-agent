@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
   // engine.io only answers `/socket.io/` (with the slash); Next would
   // otherwise redirect it to `/socket.io` and the backend answers 404.
   skipTrailingSlashRedirect: true,
+  // `next dev` writes a managed AGENTS.md into the app folder unless both are off
+  // (names checked in next 16.5.3, dist/server/config-shared.d.ts).
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${backend}/api/:path*` },

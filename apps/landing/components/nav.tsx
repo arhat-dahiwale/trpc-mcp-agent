@@ -2,8 +2,11 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import { GITHUB_URL } from "../content";
+import { DOCS_PAGES, docsLink, linkProps } from "../site-links";
 import { GithubIcon } from "./icons";
 import { LogoMark } from "./logo-mark";
+
+const DOCS_HOME = docsLink(DOCS_PAGES[0]!);
 
 const LINKS = [
   { href: "#features", label: "Features" },
@@ -39,6 +42,12 @@ export function Nav() {
                 {link.label}
               </a>
             ))}
+            <a
+              {...linkProps(DOCS_HOME)}
+              className="text-sm text-cream/70 transition-colors hover:text-cream"
+            >
+              Docs
+            </a>
           </div>
           <a
             href={GITHUB_URL}

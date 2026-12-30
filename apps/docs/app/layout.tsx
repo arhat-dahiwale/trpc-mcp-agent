@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PAGES } from "../lib/docs";
+import { GITHUB_URL, SITE_URL } from "../lib/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,6 +12,16 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <body>
+        <header className="border-b border-black/10">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3 text-sm">
+            <a href={SITE_URL} data-testid="site-link" className="font-semibold">
+              trpc-mcp home
+            </a>
+            <a href={GITHUB_URL} data-testid="github-link" className="underline">
+              GitHub
+            </a>
+          </div>
+        </header>
         <div className="mx-auto flex max-w-6xl gap-8 p-6">
           <nav className="w-48 shrink-0 space-y-1 text-sm" aria-label="Docs">
             <a href="/" className="mb-3 block text-lg font-semibold">

@@ -1,16 +1,11 @@
 import { GITHUB_BLOB_URL, GITHUB_URL } from "../content";
+import { DOCS_PAGES, docsLink, linkProps } from "../site-links";
 import { GithubIcon } from "./icons";
 import { LogoMark } from "./logo-mark";
 
-const DOCS = [
-  { label: "PRD.md", href: `${GITHUB_BLOB_URL}/PRD.md` },
-  { label: "ARCHITECTURE.md", href: `${GITHUB_BLOB_URL}/ARCHITECTURE.md` },
-  { label: "API.md", href: `${GITHUB_BLOB_URL}/API.md` },
-  { label: "README.md", href: `${GITHUB_BLOB_URL}/README.md` },
-] as const;
-
 const ECOSYSTEM = [
   { label: "GitHub — arhat-dahiwale/trpc-mcp-agent", href: GITHUB_URL },
+  { label: "Product requirements (PRD.md)", href: `${GITHUB_BLOB_URL}/PRD.md` },
   { label: "Model Context Protocol", href: "https://modelcontextprotocol.io" },
   { label: "tRPC", href: "https://trpc.io" },
   { label: "Vercel AI SDK", href: "https://sdk.vercel.ai" },
@@ -36,15 +31,13 @@ export function Footer() {
           <nav aria-label="Docs">
             <p className="font-mono text-xs uppercase tracking-[0.16em] text-cream/50">Docs</p>
             <ul className="mt-4 space-y-3">
-              {DOCS.map((link) => (
-                <li key={link.label}>
+              {DOCS_PAGES.map((page) => (
+                <li key={page.label}>
                   <a
-                    href={link.href}
-                    target="_blank"
-                    rel="noreferrer"
+                    {...linkProps(docsLink(page))}
                     className="text-sm text-cream/75 transition-colors hover:text-cream"
                   >
-                    {link.label}
+                    {page.label}
                   </a>
                 </li>
               ))}

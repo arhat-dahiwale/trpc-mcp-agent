@@ -4,7 +4,11 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "out/**"]
+      "outputs": [".next/**", "out/**"],
+      "env": ["NEXT_PUBLIC_SITE_URL"]
+    },
+    "dev": {
+      "env": ["NEXT_PUBLIC_SITE_URL"]
     }
   }
 }
