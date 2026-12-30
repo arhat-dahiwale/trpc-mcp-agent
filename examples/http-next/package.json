@@ -2,22 +2,24 @@
   "name": "@trpc-mcp/examples-http-next",
   "version": "0.0.0",
   "private": true,
-  "description": "Next.js App Router + Streamable HTTP MCP example. Type-checked; never published.",
+  "description": "Next.js App Router + Streamable HTTP MCP example. Type-checked and tested; never published.",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@trpc-mcp/core": "workspace:*",
     "@trpc-mcp/mcp": "workspace:*",
     "@trpc/server": "11.23.0",
-    "next": "16.1.1",
+    "next": "16.5.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@trpc-mcp/test-utils": "workspace:*",
+    "@modelcontextprotocol/client": "~2.6.0",
     "@types/node": "24.10.1",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
   }
 }

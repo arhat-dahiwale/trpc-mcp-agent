@@ -3,8 +3,7 @@
  * mcp-server.ts, driven by a real MCP client over an in-memory transport.
  */
 
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { createMcpServer } from "@trpc-mcp/mcp";
 import { serverOptions } from "./mcp-server.js";

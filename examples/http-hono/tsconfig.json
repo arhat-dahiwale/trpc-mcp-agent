@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["server.ts", "server.test.ts"]
+  "include": ["server.ts", "server.test.ts", "modern-client.test.ts"]
 }

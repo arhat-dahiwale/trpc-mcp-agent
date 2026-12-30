@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { HERO_HEADLINE, HERO_TAGLINE } from "../content";
 import "./globals.css";
 
 const spaceGrotesk = localFont({
@@ -17,9 +18,8 @@ const jetbrainsMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "trpc-mcp — Expose your tRPC router as an MCP server and AI SDK toolset",
-  description:
-    "Write your API once with tRPC and Zod. Claude, Cursor, or any agent calls it safely — your middleware, auth, and validation run unchanged.",
+  title: `trpc-mcp — ${HERO_HEADLINE}`,
+  description: HERO_TAGLINE,
 };
 
 export const viewport: Viewport = {

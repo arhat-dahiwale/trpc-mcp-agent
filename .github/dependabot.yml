@@ -1,0 +1,28 @@
+# Dependabot version updates: weekly, grouped, at most 5 open pull requests per ecosystem.
+# Read from the default branch only, so this takes effect once it is on main.
+version: 2
+updates:
+  - package-ecosystem: "npm" # pnpm workspace: root pnpm-lock.yaml and every package
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      # The MCP SDK range is pinned on purpose (~2.6.0, reports/run-1/API_REVIEW.md):
+      # its own pull request, so a new minor gets the peer matrix before the range widens.
+      mcp-sdk:
+        patterns: ["@modelcontextprotocol/*"]
+      production:
+        dependency-type: "production"
+        patterns: ["*"]
+      development:
+        dependency-type: "development"
+        patterns: ["*"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns: ["*"]

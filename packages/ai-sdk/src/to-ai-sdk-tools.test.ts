@@ -10,6 +10,7 @@ import {
   type TestRouter,
 } from "@trpc-mcp/test-utils";
 import { initTRPC } from "@trpc/server";
+import type { McpMeta } from "@trpc-mcp/core";
 
 beforeEach(() => resetTestNotes());
 
@@ -228,5 +229,149 @@ describe("toAiSdkTools with other parser libraries", () => {
       stopWhen: stepCountIs(2),
     });
     expect(result.toolResults[0]).toMatchObject({ output: 42 });
+  });
+});
+
+describe("toAiSdkTools and durable task modes", () => {
+  it("omits task-required tools and keeps task-optional ones as normal calls", async () => {
+    const t = initTRPC.context<object>().meta<McpMeta>().create();
+    const router = t.router({
+      optionalJob: t.procedure.meta({ mcp: { expose: true, task: "optional" } }).query(() => "ran"),
+      requiredJob: t.procedure
+        .meta({ mcp: { expose: true, task: "required" } })
+        .query(() => "never offered"),
+    });
+    const tools = await toAiSdkTools({ router, createContext: () => ({}) });
+    expect(Object.keys(tools)).toEqual(["optionalJob"]);
+    const execute = tools.optionalJob?.execute as (input: unknown, o: object) => Promise<unknown>;
+    expect(await execute({}, { toolCallId: "1", messages: [] })).toBe("ran");
+  });
+});
+
+describe("toAiSdkTools with createCallContext", () => {
+  type Execute = (input: unknown, o: object) => Promise<unknown>;
+
+  it("runs each call as the caller resolved for that call, not the build-time context", async () => {
+    // One shared toolset; the caller is resolved from the AI SDK's tool context.
+    const users: Record<string, TestContext> = {
+      alice: { user: { id: "u-alice", role: "member" } },
+      bob: { user: { id: "u-bob", role: "member" } },
+    };
+    const seen: string[] = [];
+    const tools = await toAiSdkTools<TestRouter, TestContext>({
+      router: testRouter,
+      createContext: () => testContexts.member(),
+      createCallContext: ({ toolName, options }) => {
+        seen.push(`${toolName}:${options.toolCallId}`);
+        const key = (options.context as { user?: string } | undefined)?.user ?? "";
+        return users[key] ?? testContexts.anonymous();
+      },
+    });
+    const whoami = tools.user_whoami?.execute as Execute;
+    expect(await whoami({}, { toolCallId: "a", messages: [], context: { user: "alice" } })).toEqual(
+      { id: "u-alice" },
+    );
+    expect(await whoami({}, { toolCallId: "b", messages: [], context: { user: "bob" } })).toEqual({
+      id: "u-bob",
+    });
+    // Unknown caller: middleware denies with the per-call (anonymous) context.
+    expect(await whoami({}, { toolCallId: "c", messages: [] })).toMatchObject({
+      error: { code: "UNAUTHORIZED" },
+    });
+    expect(seen).toEqual(["user_whoami:a", "user_whoami:b", "user_whoami:c"]);
+  });
+
+  it("receives streamText/generateText toolsContext for the called tool", async () => {
+    const tools = await toAiSdkTools<TestRouter, TestContext>({
+      router: testRouter,
+      createContext: () => testContexts.member(),
+      createCallContext: ({ options }) =>
+        (options.context as { userId?: string } | undefined)?.userId === "u-ctx"
+          ? { user: { id: "u-ctx", role: "member" } }
+          : testContexts.anonymous(),
+    });
+    const result = await generateText({
+      model: toolCallingModel("user_whoami", {}),
+      tools,
+      // ai 7 passes toolsContext[toolName] to execute as options.context. Its
+      // types only allow toolsContext for tools that declare a contextSchema
+      // (these do not), hence the untyped spread.
+      ...({ toolsContext: { user_whoami: { userId: "u-ctx" } } } as object),
+      prompt: "who am I",
+      stopWhen: stepCountIs(2),
+    });
+    expect(result.toolResults[0]).toMatchObject({
+      toolName: "user_whoami",
+      output: { id: "u-ctx" },
+    });
+  });
+
+  it("fails closed with a sanitized UNAUTHORIZED when createCallContext throws", async () => {
+    let procedureRan = false;
+    const tools = await toAiSdkTools<TestRouter, TestContext>({
+      registry: {
+        ...(await import("@trpc-mcp/core")).createToolRegistry<TestRouter, TestContext>({
+          router: testRouter,
+          createContext: () => testContexts.member(),
+        }),
+        async call() {
+          procedureRan = true;
+          throw new Error("must not be called");
+        },
+      },
+      createContext: () => testContexts.member(),
+      createCallContext: () => {
+        throw new Error("session store down: redis://admin:hunter2@cache.internal");
+      },
+    });
+    const output = await (tools.notes_search?.execute as Execute)(
+      { query: "x" },
+      { toolCallId: "1", messages: [] },
+    );
+    expect(output).toEqual({
+      error: { code: "UNAUTHORIZED", message: "Tool call context could not be built." },
+    });
+    expect(JSON.stringify(output)).not.toContain("hunter2");
+    expect(procedureRan).toBe(false);
+  });
+
+  it("re-checks policy with the per-call context: a listed tool can still be denied", async () => {
+    // Listed for the admin build-time context, hidden by policy for viewers.
+    const tools = await toAiSdkTools<TestRouter, TestContext>({
+      router: testRouter,
+      createContext: () => testContexts.admin(),
+      policy: (ctx) => ctx.user?.role === "admin",
+      createCallContext: () => testContexts.viewer(),
+    });
+    expect(Object.keys(tools)).toContain("notes_search");
+    const output = await (tools.notes_search?.execute as Execute)(
+      { query: "x" },
+      { toolCallId: "1", messages: [] },
+    );
+    expect(output).toEqual({ error: { code: "NOT_FOUND", message: "Tool not found." } });
+  });
+});
+
+describe("toAiSdkTools with a prebuilt registry", () => {
+  it("lists and calls through the given registry", async () => {
+    const { createToolRegistry } = await import("@trpc-mcp/core");
+    const base = createToolRegistry<TestRouter, TestContext>({
+      router: testRouter,
+      createContext: () => testContexts.member(),
+    });
+    const calls: string[] = [];
+    const tools = await toAiSdkTools<TestRouter, TestContext>({
+      registry: {
+        ...base,
+        async call(name, input, ctx, opts) {
+          calls.push(`${opts?.transport ?? "?"}:${name}`);
+          return base.call(name, input, ctx, opts);
+        },
+      },
+      createContext: () => testContexts.member(),
+    });
+    const execute = tools.notes_search?.execute as (input: unknown, o: object) => Promise<unknown>;
+    await execute({ query: "pricing" }, { toolCallId: "1", messages: [] });
+    expect(calls).toEqual(["ai-sdk:notes_search"]);
   });
 });

@@ -4,8 +4,10 @@ dist/
 coverage/
 *.log
 .DS_Store
+# Local environment files; .env.example (placeholders only) is tracked.
 .env
-.env.local
+.env.*
+!.env.example
 playwright-report/
 test-results/
 *.tsbuildinfo

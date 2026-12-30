@@ -72,10 +72,10 @@ describe("definitions()", () => {
     expect(search?.outputSchema).toBeUndefined();
   });
 
-  it("exposes longRunning and timeoutMs from meta", () => {
+  it("exposes timeoutMs from meta and no longer carries longRunning", () => {
     const slow = registry.definitions().find((d) => d.name === "jobs_slow");
-    expect(slow?.longRunning).toBe(true);
     expect(slow?.timeoutMs).toBe(5000);
+    expect(slow).not.toHaveProperty("longRunning");
   });
 });
 
@@ -196,6 +196,28 @@ describe("registry creation failures", () => {
     expect(() => createToolRegistry({ router, createContext: () => ({}) })).toThrow(
       ToolRegistryError,
     );
+  });
+
+  // Run 6 (reports/run-5/CODE_REVIEW.md N2): Node clamps a timer delay it
+  // cannot honour to 1 ms, so these values timed every call out at once.
+  it("fails fast on a meta.mcp.timeoutMs a timer cannot honour", () => {
+    const t = initTRPC
+      .context<Record<string, never>>()
+      .meta<{ mcp?: { expose?: boolean; timeoutMs?: number } }>()
+      .create();
+    const withTimeout = (timeoutMs: number) =>
+      t.router({ slow: t.procedure.meta({ mcp: { expose: true, timeoutMs } }).query(() => 1) });
+    for (const timeoutMs of [2 ** 31, 25 * 24 * 60 * 60 * 1000, Number.NaN, 0, -1, 0.5, Infinity]) {
+      expect(
+        () => createToolRegistry({ router: withTimeout(timeoutMs), createContext: () => ({}) }),
+        String(timeoutMs),
+      ).toThrow(/Invalid meta\.mcp\.timeoutMs for "slow"/);
+    }
+    const longest = createToolRegistry({
+      router: withTimeout(2 ** 31 - 1),
+      createContext: () => ({}),
+    });
+    expect(longest.definitions()[0]?.timeoutMs).toBe(2 ** 31 - 1);
   });
 });
 

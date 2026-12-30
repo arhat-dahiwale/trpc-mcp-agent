@@ -2,11 +2,32 @@
   "name": "@trpc-mcp/otel",
   "version": "0.1.0",
   "description": "OpenTelemetry tracing wrapper for @trpc-mcp/core tool registries (API only, BYO exporter).",
+  "keywords": [
+    "trpc",
+    "mcp",
+    "opentelemetry",
+    "otel",
+    "tracing",
+    "observability"
+  ],
   "license": "MIT",
+  "author": {
+    "name": "arhat-dahiwale",
+    "url": "https://github.com/arhat-dahiwale"
+  },
+  "homepage": "https://github.com/arhat-dahiwale/trpc-mcp-agent/tree/main/packages/otel#readme",
+  "bugs": {
+    "url": "https://github.com/arhat-dahiwale/trpc-mcp-agent/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arhat-dahiwale/trpc-mcp-agent.git",
+    "directory": "packages/otel"
+  },
   "type": "module",
   "sideEffects": false,
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -33,6 +54,10 @@
     "test": "vitest run",
     "check:publish": "publint && attw --pack ."
   },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "dependencies": {
     "@trpc-mcp/core": "workspace:*"
   },
@@ -42,12 +67,11 @@
   "devDependencies": {
     "@opentelemetry/api": "1.9.0",
     "@opentelemetry/sdk-trace-base": "2.12.0",
-    "@trpc-mcp/core": "workspace:*",
+    "@trpc-mcp/test-utils": "workspace:*",
     "@types/node": "24.10.1",
     "tsup": "9.0.0",
     "typescript": "5.9.3",
     "vitest": "5.1.0",
-    "@trpc-mcp/test-utils": "workspace:*",
     "zod": "4.6.7"
   }
 }

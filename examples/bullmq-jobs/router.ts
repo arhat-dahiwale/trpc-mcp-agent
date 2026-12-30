@@ -1,31 +1,48 @@
 /**
- * Long-running tool backed by BullMQ: the procedure enqueues a report job,
- * then polls the queue and forwards progress to `ctx.mcp.progress` until the
- * job completes. The contract (`ctx.mcp.progress` / `ctx.mcp.signal`) is
- * BullMQ-independent - swap the queue for anything else without touching the
- * transport adapters.
+ * Durable report generation. `reports.generate` is an ordinary tRPC
+ * mutation: it does the work and reports progress. `meta.mcp.task` makes it
+ * a durable task for clients that support the MCP Tasks extension: the call
+ * returns a task id at once, a BullMQ worker runs the procedure, and the
+ * client can disconnect and poll later, even across restarts.
+ *
+ * Clients without the extension (and 2025-era clients) still get today's
+ * behaviour: the call waits and streams progress notifications.
+ *
+ * This replaces the earlier pattern where the procedure enqueued a job and
+ * polled it inside the open request (lost on disconnect).
  */
 
 import { initTRPC, TRPCError } from "@trpc/server";
 import { z } from "zod";
-import type { McpMeta, McpToolContext } from "@trpc-mcp/core";
-import { getReportQueue } from "./queue.js";
+import type { McpMeta, McpToolContext, TaskPrincipal } from "@trpc-mcp/core";
 
 export interface JobsContext {
+  userId: string | null;
   mcp?: McpToolContext;
 }
 
 const t = initTRPC.context<JobsContext>().meta<McpMeta>().create();
 
+const requireUser = t.middleware(({ ctx, next }) => {
+  if (!ctx.userId) {
+    throw new TRPCError({ code: "UNAUTHORIZED", message: "Set MCP_USER_ID to generate reports." });
+  }
+  return next({ ctx: { ...ctx, userId: ctx.userId } });
+});
+
+/** Rendering speed, ms per page. Small by default so tests run fast. */
+const PAGE_MS = Number(process.env.REPORT_PAGE_MS ?? 30);
+
 export const jobsRouter = t.router({
   reports: t.router({
     generate: t.procedure
+      .use(requireUser)
       .meta({
         mcp: {
           expose: true,
-          description: "Generate a report for a date range (long-running)",
-          longRunning: true,
-          timeoutMs: 30_000,
+          description: "Generate a report for a date range (durable task when supported)",
+          task: "optional",
+          timeoutMs: 120_000,
         },
       })
       .input(
@@ -33,63 +50,31 @@ export const jobsRouter = t.router({
           from: z.string().date(),
           to: z.string().date(),
           format: z.enum(["csv", "pdf"]).default("csv"),
+          pages: z.number().int().min(1).max(50).default(5),
         }),
       )
       .mutation(async ({ input, ctx }) => {
-        const job = await getReportQueue().add("report", input, {
-          removeOnComplete: 10,
-          removeOnFail: 10,
-        });
-
-        // Poll BullMQ progress and forward it over the transport contract.
-        // The worker reports progress via job.updateProgress.
-        for (;;) {
-          if (ctx.mcp?.signal.aborted) {
-            // The client went away; the job keeps running server-side.
-            throw new TRPCError({
-              code: "CLIENT_CLOSED_REQUEST",
-              message: "report cancelled; job continues in background",
-            });
+        for (let page = 1; page <= input.pages; page++) {
+          if (ctx.mcp?.signal.aborted === true) {
+            throw new TRPCError({ code: "CLIENT_CLOSED_REQUEST", message: "Report cancelled." });
           }
-          const current = await getReportQueue().getJob(job.id ?? "");
-          if (current === undefined) {
-            throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "job vanished" });
-          }
-          const state = await current.getState();
-          if (state === "completed") {
-            // getState() is a live read, but this Job instance is a snapshot
-            // fetched earlier - it can predate completion and miss the
-            // return value. Re-fetch so the URL is actually present.
-            const snapshot = (await getReportQueue().getJob(job.id ?? "")) ?? current;
-            const result = snapshot.returnvalue as { url?: string } | undefined;
-            return { jobId: current.id ?? "", url: result?.url ?? "", progress: 100 };
-          }
-          if (state === "failed") {
-            throw new TRPCError({
-              code: "INTERNAL_SERVER_ERROR",
-              message: "report generation failed (details withheld)",
-            });
-          }
-          const progress = current.progress as
-            { value?: number; message?: string } | number | undefined;
-          if (typeof progress === "object" && typeof progress.value === "number") {
-            ctx.mcp?.progress(progress.value, 100, progress.message);
-          } else if (typeof progress === "number") {
-            ctx.mcp?.progress(progress, 100);
-          }
-          await new Promise((r) => setTimeout(r, 50));
+          ctx.mcp?.progress(page, input.pages, `rendering page ${page}/${input.pages}`);
+          await new Promise((r) => setTimeout(r, PAGE_MS));
         }
-      }),
-
-    status: t.procedure
-      .meta({ mcp: { expose: true, description: "Queue depth snapshot" } })
-      .query(async () => {
-        const counts = await getReportQueue().getJobCounts("waiting", "active", "completed");
+        const id = globalThis.crypto.randomUUID().slice(0, 8);
         return {
-          waiting: counts.waiting ?? 0,
-          active: counts.active ?? 0,
-          completed: counts.completed ?? 0,
+          url: `https://files.example.test/reports/${ctx.userId}/${input.from}_${input.to}_${id}.${input.format}`,
+          pages: input.pages,
         };
       }),
   }),
 });
+
+export type JobsRouter = typeof jobsRouter;
+
+/** Stored with each task: the user id only, never a token. */
+export const taskPrincipal = (ctx: JobsContext): TaskPrincipal | undefined =>
+  ctx.userId ? { id: ctx.userId } : undefined;
+
+/** Rebuilds a worker context from the stored principal (a real app would reload the user). */
+export const taskContext = (principal: TaskPrincipal): JobsContext => ({ userId: principal.id });

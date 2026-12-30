@@ -63,7 +63,7 @@ This duplicates logic and creates security drift between the human API and the a
 
 ## 7. Non-functional requirements
 
-- **Compatibility:** Node 20+, tRPC v11, Zod 3.23+ and 4.x, MCP SDK latest stable.
+- **Compatibility:** Node 22+ (raised from 20 in run 3: Node 20 is end-of-life), tRPC v11, Zod 3.23+ and 4.x, MCP SDK latest stable.
 - **Size:** `@trpc-mcp/core` has zero runtime deps and stays under 15 KB min+gzip.
 - **Security:** Never leak internal error stacks or context to the agent. Mutations never exposed implicitly.
 - **DX:** Hover-inferred tool names, helpful startup warnings, clear errors.

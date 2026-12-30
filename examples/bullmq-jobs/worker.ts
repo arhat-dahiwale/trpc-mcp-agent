@@ -1,25 +1,24 @@
 /**
- * BullMQ worker: processes report jobs, reporting progress through
- * job.updateProgress (persisted in Redis; the procedure polls it).
+ * Report worker: runs durable tasks from the BullMQ queue. Run it as its own
+ * process (`pnpm work`) or in-process (server.ts does that for the demo).
  */
 
-import { Worker } from "bullmq";
-import { getConnection, REPORT_QUEUE, type ReportJobData } from "./queue.js";
+import { createTaskRunner, createToolRegistry } from "@trpc-mcp/core";
+import type { TaskInfra } from "./queue.js";
+import { jobsRouter, taskContext, type JobsContext, type JobsRouter } from "./router.js";
 
-export function startReportWorker(): Worker<ReportJobData> {
-  return new Worker<ReportJobData>(
-    REPORT_QUEUE,
-    async (job) => {
-      const steps = 5;
-      for (let step = 1; step <= steps; step++) {
-        await job.updateProgress({
-          value: Math.round((step / steps) * 100),
-          message: `rendering page ${step}/${steps}`,
-        });
-        await new Promise((r) => setTimeout(r, 30));
-      }
-      return { url: `https://files.example.test/reports/${job.id}.${job.data.format}` };
-    },
-    { connection: getConnection() },
+export async function startReportWorker(infra: TaskInfra): Promise<void> {
+  // The worker gets its own registry; policy and middleware run again here.
+  const registry = createToolRegistry<JobsRouter, JobsContext>({
+    router: jobsRouter,
+    createContext: () => ({ userId: null }),
+  });
+  await infra.executor.start(
+    createTaskRunner<JobsContext>({
+      store: infra.store,
+      registry,
+      createTaskContext: taskContext,
+      leaseMs: 10_000,
+    }),
   );
 }

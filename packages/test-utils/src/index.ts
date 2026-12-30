@@ -35,7 +35,6 @@ export interface TestMcpMeta {
       idempotentHint?: boolean;
       openWorldHint?: boolean;
     };
-    longRunning?: boolean;
     timeoutMs?: number;
   };
 }
@@ -187,7 +186,6 @@ const jobsRouter = t.router({
       mcp: {
         expose: true,
         description: "Long-running demo job with progress",
-        longRunning: true,
         timeoutMs: 5000,
       },
     })
@@ -208,7 +206,6 @@ const jobsRouter = t.router({
       mcp: {
         expose: true,
         description: "Resolves only when aborted; used for cancellation tests",
-        longRunning: true,
       },
     })
     .input(z.object({ holdMs: z.number().default(60_000) }))

@@ -104,6 +104,47 @@ describe("security: errors never leak internals", () => {
   });
 });
 
+// Run 6 (reports/run-5/CODE_REVIEW.md N12): `call` promises never to throw,
+// but a throwing errorFormatter, or a context getter that throws when the
+// context is spread into the caller, escaped it. On MCP the SDK would then
+// send that error's message to the client.
+describe("security: call never throws", () => {
+  it("a throwing errorFormatter falls back to sanitizeError", async () => {
+    const registry = createToolRegistry<TestRouter, TestContext>({
+      router: testRouter,
+      createContext: () => testContexts.member(),
+      errorFormatter: () => {
+        throw new Error("formatter broke: postgres://admin:hunter2@db.internal/prod");
+      },
+    });
+    const result = await registry.call("leak", undefined, testContexts.member());
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "INTERNAL", message: "Internal error while executing the tool." },
+    });
+    expect(JSON.stringify(result)).not.toContain("hunter2");
+    // A deliberate TRPCError keeps its code and message, as sanitizeError keeps it.
+    const denied = await registry.call("notes_create", { title: "t" }, testContexts.anonymous());
+    expect(denied).toMatchObject({
+      ok: false,
+      error: { code: "UNAUTHORIZED", message: "Sign in first." },
+    });
+  });
+
+  it("a context getter that throws becomes a sanitized INTERNAL result", async () => {
+    const registry = makeRegistry();
+    const ctx = {
+      user: { id: "u-member", role: "member" },
+      get session(): never {
+        throw new Error("lazy session load failed: redis://:s3cr3t@cache.internal:6379");
+      },
+    } as unknown as TestContext;
+    const result = await registry.call("notes_search", { query: "x" }, ctx);
+    expect(result).toMatchObject({ ok: false, error: { code: "INTERNAL" } });
+    expect(JSON.stringify(result)).not.toContain("s3cr3t");
+  });
+});
+
 describe("security: include/exclude cannot be bypassed", () => {
   it("excluded procedures are neither listed nor callable", async () => {
     const registry = makeRegistry({ exclude: ["admin.*"] });

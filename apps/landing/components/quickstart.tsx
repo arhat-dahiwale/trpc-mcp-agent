@@ -1,4 +1,10 @@
-import { INSPECTOR_COMMAND, INSTALL_COMMAND, MCP_SERVER_SNIPPET, ROUTER_SNIPPET } from "../content";
+import {
+  INSPECTOR_COMMAND,
+  INSTALL_COMMAND,
+  MCP_SERVER_SNIPPET,
+  REQUIREMENTS,
+  ROUTER_SNIPPET,
+} from "../content";
 import { CodeBlock } from "./code-block";
 import { Reveal } from "./reveal";
 
@@ -34,6 +40,18 @@ export function Quickstart() {
         <div className="mt-14 grid gap-6">
           <Reveal delay={0.05}>
             <CodeBlock code={INSTALL_COMMAND} lang="bash" label="01 · install" />
+            <p data-testid="requirements" className="mt-3 text-sm text-cream/60">
+              {/* The README sentence: odd segments between backticks are code. */}
+              {REQUIREMENTS.split("`").map((part, i) =>
+                i % 2 === 1 ? (
+                  <code key={i} className="font-mono text-[0.9em] text-cream/90">
+                    {part}
+                  </code>
+                ) : (
+                  part
+                ),
+              )}
+            </p>
           </Reveal>
 
           <div className="grid min-w-0 gap-6 lg:grid-cols-2">

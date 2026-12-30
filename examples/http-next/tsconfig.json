@@ -5,5 +5,5 @@
     "jsx": "preserve",
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["app", "router.ts"]
+  "include": ["app", "router.ts", "route.test.ts", "vitest.config.ts"]
 }

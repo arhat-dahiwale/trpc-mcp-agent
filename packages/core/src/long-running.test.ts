@@ -15,7 +15,7 @@ const t = initTRPC.context<{ mcp?: McpToolContext }>().meta<McpMeta>().create();
 /** Reports progress `steps` times with 5ms between, then completes. */
 const progressRouter = t.router({
   tally: t.procedure
-    .meta({ mcp: { expose: true, longRunning: true } })
+    .meta({ mcp: { expose: true } })
     .input(z.object({ steps: z.number().int().min(1).max(20).default(5) }))
     .mutation(async ({ input, ctx }) => {
       for (let step = 1; step <= input.steps; step++) {
@@ -26,7 +26,7 @@ const progressRouter = t.router({
     }),
 
   /** Resolves only when aborted (or after the external hold). */
-  hanging: t.procedure.meta({ mcp: { expose: true, longRunning: true } }).mutation(
+  hanging: t.procedure.meta({ mcp: { expose: true } }).mutation(
     ({ ctx }) =>
       new Promise((_resolve, reject) => {
         ctx.mcp?.signal.addEventListener(
@@ -38,7 +38,7 @@ const progressRouter = t.router({
   ),
 
   /** Ignores the signal entirely; used to prove the race returns anyway. */
-  deaf: t.procedure.meta({ mcp: { expose: true, longRunning: true, timeoutMs: 80 } }).mutation(
+  deaf: t.procedure.meta({ mcp: { expose: true, timeoutMs: 80 } }).mutation(
     () =>
       new Promise(() => {
         /* never settles */
@@ -46,15 +46,13 @@ const progressRouter = t.router({
   ),
 
   /** Observes the signal and reports how it stopped. */
-  observer: t.procedure
-    .meta({ mcp: { expose: true, longRunning: true, timeoutMs: 80 } })
-    .mutation(async ({ ctx }) => {
-      const start = Date.now();
-      await new Promise<void>((resolve) => {
-        ctx.mcp?.signal.addEventListener("abort", () => resolve(), { once: true });
-      });
-      return { aborted: ctx.mcp?.signal.aborted === true, waitedMs: Date.now() - start };
-    }),
+  observer: t.procedure.meta({ mcp: { expose: true, timeoutMs: 80 } }).mutation(async ({ ctx }) => {
+    const start = Date.now();
+    await new Promise<void>((resolve) => {
+      ctx.mcp?.signal.addEventListener("abort", () => resolve(), { once: true });
+    });
+    return { aborted: ctx.mcp?.signal.aborted === true, waitedMs: Date.now() - start };
+  }),
 });
 
 function makeRegistry() {
@@ -117,6 +115,35 @@ describe("cancellation", () => {
     const result = await registry.call("tally", { steps: 1 }, {}, { signal: controller.signal });
     expect(result.ok).toBe(false);
     expect(result.error?.code).toBe("CANCELLED");
+  });
+
+  // Run 6 (reports/run-5/CODE_REVIEW.md N4): the call answered CANCELLED but
+  // still started the procedure, so a mutation that ignores the signal ran.
+  it("never starts the procedure when the signal is already aborted", async () => {
+    let runs = 0;
+    const router = t.router({
+      charge: t.procedure.meta({ mcp: { expose: true } }).mutation(() => {
+        runs += 1;
+        return { charged: true };
+      }),
+    });
+    const registry = createToolRegistry<typeof router, { mcp?: McpToolContext }>({
+      router,
+      createContext: () => ({}),
+    });
+    for (const awaitProcedure of [false, true]) {
+      const result = await registry.call(
+        "charge",
+        undefined,
+        {},
+        {
+          signal: AbortSignal.abort(),
+          awaitProcedure,
+        },
+      );
+      expect(result).toMatchObject({ ok: false, error: { code: "CANCELLED" } });
+    }
+    expect(runs).toBe(0);
   });
 });
 

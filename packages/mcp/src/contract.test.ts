@@ -3,9 +3,8 @@
  * createMcpServer. These pin the protocol behaviors AGENTS.md requires.
  */
 
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import type { Transport } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createMcpServer } from "./server.js";
 import {
@@ -215,7 +214,6 @@ describe("progress + cancellation", () => {
     const events: Array<{ progress: number; total?: number; message?: string }> = [];
     const result = await client.callTool(
       { name: "jobs_slow", arguments: { steps: 2 } },
-      undefined,
       { onprogress: (p) => events.push(p) },
     );
     expect(result.isError).toBeUndefined();
@@ -228,9 +226,12 @@ describe("progress + cancellation", () => {
     const { client, connected } = setup(() => testContexts.member());
     await connected;
     const controller = new AbortController();
-    const call = client.callTool({ name: "jobs_hanging", arguments: {} }, undefined, {
-      signal: controller.signal,
-    });
+    const call = client.callTool(
+      { name: "jobs_hanging", arguments: {} },
+      {
+        signal: controller.signal,
+      },
+    );
     setTimeout(() => controller.abort(), 50);
     await expect(call).rejects.toThrow();
   });
