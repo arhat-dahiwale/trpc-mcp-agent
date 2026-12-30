@@ -6,12 +6,14 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { marked } from "marked";
+import { loadHighlight } from "./highlight";
+import { renderMarkdown, type RenderedMarkdown } from "./markdown";
 
 export interface PageDef {
   slug: string;
   title: string;
   file: string;
+  group: "Guide" | "Reference";
   /** For repository docs: keep only the text before this heading. */
   until?: string;
 }
@@ -19,18 +21,61 @@ export interface PageDef {
 const root = process.cwd();
 
 export const PAGES: readonly PageDef[] = [
-  { slug: "", title: "Overview", file: "content/index.md" },
-  { slug: "quickstart", title: "Quickstart", file: "content/quickstart.md" },
-  { slug: "concepts", title: "Concepts", file: "content/concepts.md" },
-  { slug: "durable-tasks", title: "Durable tasks", file: "content/durable-tasks.md" },
-  { slug: "recipes", title: "Recipes", file: "content/recipes.md" },
-  { slug: "observability", title: "Observability", file: "content/observability.md" },
-  { slug: "api", title: "API reference", file: "../../API.md", until: "# Part 2" },
-  { slug: "architecture", title: "Architecture", file: "../../ARCHITECTURE.md" },
+  { slug: "", title: "Overview", file: "content/index.md", group: "Guide" },
+  { slug: "quickstart", title: "Quickstart", file: "content/quickstart.md", group: "Guide" },
+  { slug: "concepts", title: "Concepts", file: "content/concepts.md", group: "Guide" },
+  {
+    slug: "durable-tasks",
+    title: "Durable tasks",
+    file: "content/durable-tasks.md",
+    group: "Guide",
+  },
+  { slug: "recipes", title: "Recipes", file: "content/recipes.md", group: "Guide" },
+  {
+    slug: "observability",
+    title: "Observability",
+    file: "content/observability.md",
+    group: "Guide",
+  },
+  {
+    slug: "api",
+    title: "API reference",
+    file: "../../API.md",
+    group: "Reference",
+    until: "# Part 2",
+  },
+  {
+    slug: "architecture",
+    title: "Architecture",
+    file: "../../ARCHITECTURE.md",
+    group: "Reference",
+  },
 ];
+
+/** The sidebar: pages by group, in PAGES order. */
+export const GROUPS: ReadonlyArray<{ title: PageDef["group"]; pages: readonly PageDef[] }> = (
+  ["Guide", "Reference"] as const
+).map((title) => ({ title, pages: PAGES.filter((p) => p.group === title) }));
 
 export function pageFor(slug: string): PageDef | undefined {
   return PAGES.find((p) => p.slug === slug);
+}
+
+export function hrefFor(page: PageDef): string {
+  return page.slug === "" ? "/" : `/${page.slug}`;
+}
+
+/** The page's Markdown file, relative to the repository root. */
+export function sourcePath(page: PageDef): string {
+  return page.file.startsWith("../../")
+    ? page.file.slice("../../".length)
+    : `apps/docs/${page.file}`;
+}
+
+/** The previous and next pages in reading order. */
+export function neighbours(page: PageDef): { prev?: PageDef; next?: PageDef } {
+  const at = PAGES.indexOf(page);
+  return { prev: PAGES[at - 1], next: PAGES[at + 1] };
 }
 
 export function markdownFor(page: PageDef): string {
@@ -40,6 +85,9 @@ export function markdownFor(page: PageDef): string {
   return end === -1 ? text : text.slice(0, end);
 }
 
-export function renderPage(page: PageDef): string {
-  return marked(markdownFor(page), { async: false, gfm: true });
+export async function renderPage(page: PageDef): Promise<RenderedMarkdown> {
+  const highlight = await loadHighlight();
+  // Repository files open with their file name ("# API.md"); the site shows the page title.
+  const title = page.file.startsWith("../../") ? page.title : undefined;
+  return renderMarkdown(markdownFor(page), { highlight, title });
 }
