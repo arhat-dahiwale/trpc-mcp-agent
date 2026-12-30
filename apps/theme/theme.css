@@ -1,0 +1,263 @@
+/*
+ * trpc-mcp design tokens, shared by apps/landing, apps/docs and apps/playground.
+ *
+ * The palette is the landing page's: cream #FFF8EE, deep red #C8102E and black
+ * #0A0A0A, plus the shades the landing page already used. No other hues: states
+ * (success, error, denied) use these colours with an icon and a word, never a
+ * new colour. Each app imports this file right after `@import "tailwindcss";`.
+ *
+ * Contrast (WCAG 2.2, relative luminance): cream on ink 18.8:1, brand on cream
+ * 5.6:1, cream on brand 5.6:1, brand-deep on cream 9.0:1, brand-bright on ink
+ * 4.6:1, brand-bright on cream 4.1:1 (non-text: focus rings). Brand red on ink
+ * is 3.4:1, so red text on black is large text only. Muted text keeps at least
+ * 65% ink on cream (4.9:1) and 60% cream on ink.
+ *
+ * `static` emits every variable, so scripts (ECharts, three.js) can read the
+ * same values with getComputedStyle instead of repeating them.
+ */
+@theme static {
+  --color-cream: #fff8ee;
+  --color-cream-deep: #faf3e7;
+  --color-cream-dim: #f1e6d2;
+  --color-ink: #0a0a0a;
+  --color-ink-2: #17110d;
+  --color-ink-3: #2a1e1a;
+  --color-brand: #c8102e;
+  --color-brand-deep: #8e0b20;
+  --color-brand-bright: #e4314b;
+
+  --ease-out-soft: cubic-bezier(0.21, 0.47, 0.32, 0.98);
+
+  --animate-rise-in: rise-in 420ms var(--ease-out-soft) both;
+  --animate-fade-in: fade-in 220ms ease-out both;
+  --animate-slide-in-right: slide-in-right 320ms var(--ease-out-soft) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-pulse-dot: pulse-dot 1.2s ease-in-out infinite;
+
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes slide-in-right {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: -200% 0;
+    }
+    to {
+      background-position: 200% 0;
+    }
+  }
+  @keyframes pulse-dot {
+    0%,
+    100% {
+      opacity: 0.25;
+      transform: scale(0.8);
+    }
+    50% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* Each app loads Space Grotesk and JetBrains Mono from ./fonts with next/font/local. */
+@theme inline {
+  --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", monospace;
+}
+
+@layer base {
+  :root {
+    /* Visible on cream (4.1:1) and on ink (4.6:1). */
+    --focus-ring: var(--color-brand-bright);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-brand) 75%, transparent);
+    color: var(--color-cream);
+  }
+}
+
+/*
+ * Light surfaces (docs site, playground): one component style. The landing
+ * page's dark sections keep their own glass panels and call-to-action buttons.
+ */
+@layer components {
+  .ui-card {
+    border-radius: 1rem;
+    border: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
+    background: var(--color-cream);
+    box-shadow:
+      0 1px 0 0 rgb(255 255 255 / 0.7) inset,
+      0 1px 2px 0 color-mix(in srgb, var(--color-ink) 5%, transparent),
+      0 8px 24px -12px color-mix(in srgb, var(--color-ink-3) 18%, transparent);
+  }
+
+  .ui-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    border-radius: 0.75rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    white-space: nowrap;
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      transform 160ms ease;
+  }
+  .ui-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .ui-btn:not(:disabled):active {
+    transform: translateY(1px);
+  }
+
+  .ui-btn-primary {
+    background: var(--color-brand);
+    color: var(--color-cream);
+    box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--color-brand) 80%, transparent);
+  }
+  .ui-btn-primary:not(:disabled):hover {
+    background: var(--color-brand-deep);
+  }
+
+  .ui-btn-dark {
+    background: var(--color-ink);
+    color: var(--color-cream);
+  }
+  .ui-btn-dark:not(:disabled):hover {
+    background: var(--color-ink-3);
+  }
+
+  .ui-btn-ghost {
+    border: 1px solid color-mix(in srgb, var(--color-ink) 18%, transparent);
+    background: transparent;
+    color: var(--color-ink);
+  }
+  .ui-btn-ghost:not(:disabled):hover {
+    border-color: color-mix(in srgb, var(--color-ink) 35%, transparent);
+    background: color-mix(in srgb, var(--color-ink) 5%, transparent);
+  }
+
+  .ui-input {
+    width: 100%;
+    min-height: 2.5rem;
+    border-radius: 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--color-ink) 18%, transparent);
+    background: var(--color-cream);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    color: var(--color-ink);
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease;
+  }
+  .ui-input::placeholder {
+    color: color-mix(in srgb, var(--color-ink) 50%, transparent);
+  }
+  .ui-input:hover {
+    border-color: color-mix(in srgb, var(--color-ink) 32%, transparent);
+  }
+  .ui-input:focus-visible {
+    outline: none;
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-bright) 30%, transparent);
+  }
+  .ui-input[aria-invalid="true"] {
+    border-color: var(--color-brand);
+  }
+
+  /* Small labels: tool kinds, roles, statuses. Text, not colour alone, carries the meaning. */
+  .ui-chip {
+    display: inline-flex;
+    max-width: 100%;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, var(--color-ink) 16%, transparent);
+    padding: 0.125rem 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1rem;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    color: var(--color-ink);
+  }
+  .ui-chip-brand {
+    border-color: color-mix(in srgb, var(--color-brand) 40%, transparent);
+    background: color-mix(in srgb, var(--color-brand) 8%, transparent);
+    color: var(--color-brand-deep);
+  }
+  .ui-chip-solid {
+    border-color: transparent;
+    background: var(--color-ink);
+    color: var(--color-cream);
+  }
+  .ui-chip-solid-brand {
+    border-color: transparent;
+    background: var(--color-brand);
+    color: var(--color-cream);
+  }
+
+  .ui-skeleton {
+    border-radius: 0.5rem;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--color-ink) 6%, transparent) 0%,
+      color-mix(in srgb, var(--color-ink) 11%, transparent) 50%,
+      color-mix(in srgb, var(--color-ink) 6%, transparent) 100%
+    );
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -242,7 +242,8 @@ Open findings from the [security review](./reports/run-2/SECURITY_REVIEW.md) (S-
 
 ```
 packages/   published libraries (core, mcp, ai-sdk, otel, tasks-bullmq) and test-utils
-apps/       landing page, playground (Next.js demo UI), docs site
+apps/       landing page, playground (Next.js demo UI), docs site, and theme/ (their shared
+            design tokens and fonts)
 examples/   runnable examples: quickstart, stdio-demo, http-hono, http-express,
             http-next, bullmq-jobs, backend (Express + Drizzle + Better Auth demo)
 ```
