@@ -1059,3 +1059,79 @@ Branch `overnight/release-prep`, from 81a92ec, fast-forwarded to 0896cf8.
 - `overnight/release-prep` pushed (`81a92ec..29894c4`, then this commit).
 - PR #2 is still a draft and not merged; `main` is untouched at 217dca8. Nothing was published, tagged or released.
 - The local test containers and the compose stack are stopped (volumes kept); no background processes are left; this run's temp files are deleted.
+
+---
+## Session 23: 2026-12-30 | Kiro (unattended run) | run-7: first release
+**Goal:** Under the brief's hard limits (merge only PR #2, only as a merge commit and only after every gate passes; never push to `main`, publish, tag, re-run, cancel or dispatch a workflow, touch npm accounts or tokens, change settings, secrets or variables, delete branches, or post anything):
+- run gate checks G1 to G10 on `EXPECTED_HEAD` 4e0e684 (`REHEARSED_HEAD` 29894c4, `EXPECTED_MAIN` 217dca8);
+- mark PR #2 ready if it is still a draft, recheck it, and merge it guarded by the head SHA;
+- watch the Release run, verify the five packages from the registry;
+- report on `overnight/run-7-reports`.
+
+Report: `reports/run-7/RELEASE.md`.
+**Context read:**
+- AGENTS.md, PHASES.md, `reports/README.md`, LOGS.md (Sessions 20 to 22), `reports/run-5/RELEASE_RUNBOOK.md`, `reports/run-5/OVERNIGHT.md`, `reports/run-6/OVERNIGHT.md`;
+- `.github/workflows/release.yml`, the root `package.json`, `.changeset/config.json`, `pnpm-workspace.yaml` and the 17 manifests at 4e0e684;
+- the root README (install lines and quickstart), `examples/quickstart/{router.ts,mcp-server.ts,package.json}`, the stdio harness in `scripts/smoke-tarballs.mjs`, `packages/mcp/src/server.ts` (when `structuredContent` is sent), `packages/core/package.json` (optional peer);
+- PR #2's body and issue events.
+**Work done:**
+- **Gates:** G1 to G10 all pass.
+- **Task 2:** PR #2 was already ready for review (`arhat-dahiwale`, 2026-12-30T03:18:24Z), so `gh pr ready` was not run. The recheck at 03:48:42Z was clean.
+- **Task 3:** `gh pr merge 2 --repo arhat-dahiwale/trpc-mcp-agent --merge --match-head-commit 4e0e6842ea6f1c471a960eacf895d008bc116dea`, exit 0. Merged at 03:50:00Z as `0963db35ce33a5d1b18804b9629ab5e6c1bd62aa`, parents 217dca8 and 4e0e684. `overnight/release-prep` was kept.
+- **Task 4:** Release run 52674116790 and CI run 52674116689 on `main`: both success.
+- **Task 5:** registry, tags, clean install, imports, `npm audit signatures` and the quickstart; the temp project was deleted.
+- **This commit,** on the new branch `overnight/run-7-reports` from 0963db3: `reports/run-7/RELEASE.md`, `reports/README.md`, PHASES.md (the Phase 9 release items and a run-7 section), and this entry.
+**Dependencies added/removed:** none in the repository. Temporary, deleted at the end: the portable GitHub CLI 2.108.0, and the verification project's packages and npm cache.
+**Library and service APIs verified:**
+- **GitHub CLI 2.108.0**, from its own help:
+  - `gh help environment`: `GH_TOKEN`, `GH_CONFIG_DIR`, `GH_PROMPT_DISABLED`, `GH_PAGER`, `GH_SPINNER_DISABLED`, and `GH_TELEMETRY` (`false` disables telemetry);
+  - `gh pr ready --help`;
+  - `gh pr merge --help`: `--merge` and `--match-head-commit`. Auto-merge or a merge queue applies only to branches that require a merge queue, and `main` has no rulesets and no protection;
+  - `gh run watch --help` (`--exit-status`, `--interval`) and `gh run list --help`.
+- **GitHub REST, read only:**
+  - `GET /repos/{r}`, `/pulls/2`, `/issues/2/events`, `/pulls?state=open`, `/releases`;
+  - `/actions/runs?head_sha=`, `/actions/runs/{id}`, `/actions/runs/{id}/jobs`, `/actions/jobs/{id}/logs` (302 to a signed URL);
+  - `/actions/secrets` (names), `/actions/variables`, `/actions/workflows`;
+  - `/rules/branches/main` and `/rulesets` (both `[]`), and `/branches/main/protection` (404 "Branch not protected").
+- **npm:**
+  - [staged publishing docs](https://docs.npmjs.com/staged-publishing): staging a package that does not exist yet publishes a public placeholder `0.0.0-stage`, and a staged version goes live after a maintainer approves it with 2FA;
+  - the GitHub changelog of 2026-05-22: staged publishing GA, in npm CLI 11.15.0;
+  - pnpm 12.31.0 `publish --help`: no staging option;
+  - the public registry, read without a credential: packuments, `/{name}/0.1.0`, `/-/npm/v1/attestations/{name}@0.1.0` (the DSSE payload decoded; the purl is `pkg:npm/%40trpc-mcp/<name>@0.1.0`);
+  - npm 11.3.0: `npm view`, `npm audit signatures`.
+**Verification:** details in the report.
+- G1 to G10 pass. CI 52564144408 and 52564156591 on 4e0e684 were green, with 12 jobs.
+- The merge commit has the two expected parents and the head's tree.
+- Release 52674116790: "npm credentials found; the release job runs."; install, lint, typecheck, build, check:publish and bundle size passed; "No changesets found. Attempting to publish any unpublished packages to npm"; five "Successfully published"; "Created git tags.". CI 52674116689 on `main` passed, 6 jobs.
+- Five tags on 0963db3. No GitHub release.
+- npm: all five at 0.1.0 with SLSA v1 provenance naming `release.yml`, `refs/heads/main`, 0963db3 and run 52674116790. Each subject digest equals `dist.integrity`, and the four dependents depend on `@trpc-mcp/core` "0.1.0".
+- Clean install from the registry. ESM and `require()` export counts: core 29, ai-sdk 1, mcp 5, otel 1, tasks-bullmq 2.
+- `npm audit signatures`: 120 verified registry signatures and 57 verified attestations.
+- The quickstart over stdio, with a default and a 2026-07-28 client: `[{"id":"1","title":"Result for pricing"}]`, and `BAD_REQUEST` for an empty query.
+- Local checks were not rerun: this commit changes only markdown, which `.prettierignore` excludes and no test reads, and CI passed on 0963db3, which has the same code.
+**Unattended decisions:**
+- **GitHub access:** the portable GitHub CLI 2.108.0, SHA-256 checked, through a wrapper script:
+  - it read the token with `git credential fill` into its own memory, set `GH_TOKEN` only in gh's environment, and masked the token in all output;
+  - it allowed this repository only, and GETs only, except `pr ready 2` once and the exact merge command once;
+  - it refused `--admin`, `--auto`, `--squash`, `--rebase`, `--delete-branch` and `--undo`;
+  - gh ran from the temp folder, with its own `GH_CONFIG_DIR` and telemetry off.
+- **The merge command:** `gh pr merge`, the brief's first option, not the REST `PUT`. I first confirmed that `main` has no rulesets, protection or merge queue, that auto-merge is off and that `delete_branch_on_merge` is false, so gh would merge directly and keep the branch.
+- **Rechecks just before the merge** (extra): `git ls-remote` (main 217dca8, head 4e0e684, no tags) and npm E404 at 03:49:37Z.
+- **Watching:** `gh run watch` used `--interval 10` instead of the default 3 s, with its output in a file. Job logs came through REST with the redirect handled by hand, and the signed URL was fetched without the token.
+- **npm credentials:** every npm command used an empty user config, so no credential was sent. Task 5 used a throwaway cache, now deleted. The G7 `npm view` calls ran before that cache was set up, so they used the default npm cache.
+- **The staged publish:** at 03:55:21Z only `ai-sdk@0.1.0` was visible. I read the raw packuments and npm's staged-publishing docs, and checked again at 03:58:25Z, when all five were live, instead of recording a failure. I did not try to list, inspect or approve staged packages, because that needs an npm sign-in.
+- **otel:** `@trpc-mcp/otel` and `@opentelemetry/api` were installed as an extra, labelled step, because the brief lists them and the README has no install line for them.
+- **npm for the temp project:** the brief says `npm init -y`, so the README's `pnpm add` lines ran as `npm install`. `"type": "module"` was set, as the README asks.
+- **The quickstart:** the example's files were copied byte-identical, with `RUN_QUICKSTART_SERVER=1`, which the example needs before it starts `serveStdio`. Both protocol eras were tested, as smoke-tarballs does.
+- **PHASES.md:** "Publish with provenance" is ticked, because task 5a found SLSA v1 provenance on all five. The "Changesets release PR flow" note now names the workflow's first run.
+- **Left alone:** the runbook (its differences from this release are listed in the report) and Dependabot PRs #3 and #4.
+- **The report branch:** created with `--no-track` from `origin/main`, and pushed with an explicit refspec, so the push could not reach `main`.
+**Problems / blockers:** none blocked. Slips, each fixed at once:
+- two bugs in my own verification scripts, both fixed and rerun:
+  - the provenance check expected `@` where the purl has `%40`;
+  - the ESM check read `<pkg>/package.json`, which the packages do not export;
+- one script was written and run in the same tool step; it ran correctly.
+**Status:** completed.
+- PR #2 is merged (0963db3), and the five packages are on npm at 0.1.0 with provenance and tags.
+- `overnight/run-7-reports` is pushed with this report.
+- No container or process is left. The temp folder and the GitHub CLI download are deleted.

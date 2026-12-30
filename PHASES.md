@@ -135,8 +135,8 @@ See [DURABLE_TASKS.md](./DURABLE_TASKS.md). These run before Phase 7 so the demo
 - [ ] API review and freeze (review written: [`reports/run-1/API_REVIEW.md`](./reports/run-1/API_REVIEW.md) with a proposed freeze list; the freeze itself needs human approval)
 - [x] Bundle size and treeshaking check (core 6.60 KB min+gzip after run 3, 6.23 KB in run 1, vs 15 KB limit; `pnpm size`)
 - [x] Peer dependency range verification matrix (`pnpm peer-matrix`: zod 3/4, tRPC 11.37, ai 7.1, bullmq 6.7; all pass)
-- [x] Changesets release PR flow (.github/workflows/release.yml, written, not run)
-- [ ] Publish with provenance (run 5 rehearsed every step up to the upload, and wrote the steps and a post-token prompt in [`reports/run-5/RELEASE_RUNBOOK.md`](./reports/run-5/RELEASE_RUNBOOK.md); run 6 repeated the dry run on 29894c4 and updated the prompt's heads; workflow ready; pack + publish --dry-run pass for all 5 packages; human publishes. Since the run-4 follow-up there are no pending changesets, so merging to `main` with `NPM_TOKEN` set publishes all five at 0.1.0. Since the second follow-up, `release.yml` requests provenance with `PNPM_CONFIG_PROVENANCE`, the setting pnpm 12 reads; signing is only testable by publishing)
+- [x] Changesets release PR flow (.github/workflows/release.yml; first run in run 7, [52674116790](https://github.com/arhat-dahiwale/trpc-mcp-agent/actions/runs/52674116790))
+- [x] Publish with provenance (run 7, 2026-12-30: PR #2 merged as `0963db3`, and the Release workflow published all five at 0.1.0; `npm view` shows SLSA v1 provenance from `release.yml` on `main` at `0963db3` for each. npm staged the publish, so each package also has a `0.0.0-stage` placeholder. See [`reports/run-7/RELEASE.md`](./reports/run-7/RELEASE.md). Runs 5 and 6 rehearsed it with [`reports/run-5/RELEASE_RUNBOOK.md`](./reports/run-5/RELEASE_RUNBOOK.md))
 - [ ] Announce (GitHub release, MCP and tRPC communities) - draft in docs/ANNOUNCE.md; human posts
 
 ## Hardening (run 2, before release)
@@ -213,6 +213,15 @@ Report: [`reports/run-6/OVERNIGHT.md`](./reports/run-6/OVERNIGHT.md).
 - [x] 4. Positioning: the READMEs, the landing hero and `docs/ANNOUNCE.md` lead with the tRPC adapter, mark durable tasks experimental, and compare with `trpc-to-mcp`, `@upstash/mcp-toolkit` and `mcp-durable-tasks` (1f1288e)
 - [x] 5. N2 to N4, N6 to N12 and N14 fixed with failing tests first; N13 and N15 listed in the README's "Known limitations"
 - [x] 6. All checks uncached (338 tests, 0 skipped), `smoke:tarballs` 14/14, `ci:linux` on Node 22, 24 and 26, Playwright 6/6, gitleaks clean, CI green with no fix cycle (12 jobs), PR #2 description replaced; core 6.94 KB min+gzip
+
+## First release, run 7 (2026-12-30)
+Report: [`reports/run-7/RELEASE.md`](./reports/run-7/RELEASE.md), on the branch `overnight/run-7-reports`.
+- [x] 1. Gate checks G1 to G10 on `4e0e684`: all pass (head, report-only diff since 29894c4, PR state, CI 52564144408 and 52564156591, `main` at 217dca8, no changesets, versions and five E404, `NPM_TOKEN` by name, `release.yml`, gitleaks)
+- [x] 2. PR #2 already ready for review (the owner, 03:18 UTC); recheck clean
+- [x] 3. Merged as a merge commit with `--match-head-commit`: `0963db3`, parents 217dca8 and 4e0e684
+- [x] 4. Release run 52674116790 green (credentials found, five published, five tags); CI 52674116689 on `main` green
+- [x] 5. Verified from npm: 0.1.0 and SLSA v1 provenance on all five, `@trpc-mcp/core` "0.1.0" in the dependents, tags on `0963db3`, clean install with ESM and CommonJS imports, `npm audit signatures` (120 signed, 57 attested), the quickstart over stdio in both eras
+- [x] 6. Report, LOGS.md, this section
 
 ## Backlog
 - tRPC subscriptions
