@@ -14,14 +14,14 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@ai-sdk/react": "4.0.165",
-    "ai": "7.0.161",
+    "@ai-sdk/react": "4.0.217",
+    "ai": "7.1.21",
     "echarts": "6.1.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "socket.io-client": "4.8.4",
-    "tsx": "4.23.15"
+    "tsx": "4.23.16"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
